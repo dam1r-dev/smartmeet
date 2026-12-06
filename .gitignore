@@ -1,0 +1,20 @@
+﻿# Секреты
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node / Next.js
+node_modules/
+.next/
+dist/
+
+# Система и Office
+.DS_Store
+Thumbs.db
+~$*
