@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import get_session
-from .models import Participant
+from .models import Event, Participant
 
 
 def hash_token(token: str) -> str:
@@ -27,3 +27,19 @@ def current_participant(
     if p is None:
         raise HTTPException(401, "invalid token")
     return p
+
+
+def admin_event(
+    slug: str,
+    x_admin_token: str | None = Header(default=None),
+    db: Session = Depends(get_session),
+) -> Event:
+    """Событие по slug, если предъявлен верный X-Admin-Token (401 нет заголовка, 403 неверный)."""
+    if not x_admin_token:
+        raise HTTPException(401, "admin token required")
+    e = db.scalar(select(Event).where(Event.slug == slug.lower()))
+    if e is None:
+        raise HTTPException(404, "event not found")
+    if not e.admin_token_hash or not secrets.compare_digest(e.admin_token_hash, hash_token(x_admin_token)):
+        raise HTTPException(403, "invalid admin token")
+    return e

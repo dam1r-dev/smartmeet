@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Rubik } from "next/font/google";
+import { Inter, JetBrains_Mono, Rubik } from "next/font/google";
 import { Suspense } from "react";
+import { Shell } from "@/components/Shell";
 import "./globals.css";
 
 const rubik = Rubik({
@@ -12,6 +13,12 @@ const rubik = Rubik({
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin", "cyrillic"],
+});
+
+const jbmono = JetBrains_Mono({
+  variable: "--font-jbmono",
+  subsets: ["latin", "cyrillic"],
+  weight: ["500"],
 });
 
 export const metadata: Metadata = {
@@ -28,11 +35,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru" className={`${rubik.variable} ${inter.variable} antialiased`}>
+    <html lang="ru" className={`${rubik.variable} ${inter.variable} ${jbmono.variable} antialiased`}>
       <body>
-        <main className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col px-4 py-6">
-          <Suspense fallback={null}>{children}</Suspense>
-        </main>
+        <Suspense fallback={null}>
+          <Shell>{children}</Shell>
+        </Suspense>
       </body>
     </html>
   );

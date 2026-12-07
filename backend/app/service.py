@@ -6,13 +6,16 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .matching.embedder import get_embedder
+from .matching.explain import get_explainer
+from .matching.scoring import recommend_detailed
 from .models import Event, Like, Participant
-from .schemas import Contacts, EventOut, PublicProfile
+from .schemas import Breakdown, Contacts, EventConfig, EventOut, PublicProfile, Recommendation, load_config
 
 
 def public(p: Participant) -> PublicProfile:
     return PublicProfile(id=p.id, name=p.name, role=p.role, offer=p.offer, seek=p.seek,
-                         interests=list(p.interests or []), goal=p.goal)
+                         interests=list(p.interests or []), goal=p.goal,
+                         answers=dict(p.answers or {}))
 
 
 def contacts_of(p: Participant) -> Contacts:
@@ -21,7 +24,33 @@ def contacts_of(p: Participant) -> Contacts:
 
 def event_out(db: Session, e: Event) -> EventOut:
     n = db.scalar(select(func.count()).select_from(Participant).where(Participant.event_id == e.id)) or 0
-    return EventOut(id=e.id, slug=e.slug, name=e.name, participants_count=n)
+    return EventOut(id=e.id, slug=e.slug, name=e.name, participants_count=n, config=event_config(e))
+
+
+def event_config(e: Event) -> EventConfig:
+    return load_config(e.config)
+
+
+def _dump(p: Participant) -> dict:
+    return {"name": p.name, "role": p.role, "offer": p.offer, "seek": p.seek,
+            "interests": list(p.interests or []), "goal": p.goal}
+
+
+def recommendations_for(people: list[Participant], me: int, exclude: set[int], limit: int,
+                        weights: tuple[float, float, float], scenario: str | None = None) -> list[Recommendation]:
+    """Рекомендации для people[me] с заданными весами и сценарием (общий код /recommendations и preview)."""
+    off, sk, it = vec_arrays(people)
+    picks = recommend_detailed(me, off, sk, it, [x.goal for x in people], exclude, limit, weights, scenario)
+    ex = get_explainer()
+    out = []
+    for j, score, (m, i, g) in picks:
+        other = people[j]
+        reason, ice = ex.explain(_dump(people[me]), _dump(other))
+        out.append(Recommendation(
+            participant=public(other), score=round(max(0.0, min(1.0, score)), 4),
+            breakdown=Breakdown(mutual=round(m, 4), interest=round(i, 4), goal=round(g, 4)),
+            reason=reason, icebreaker=ice))
+    return out
 
 
 def compute_vectors(offer: str, seek: str, interests: list[str], role: str):

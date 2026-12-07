@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartMeet — варианты ленты</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Rubik:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root { --blue:#2f8cff; --cyan:#35e0ff; --violet:#8b5cff; --ink:#05070d; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#0b0d12; color:#e8edf7; font-family:Inter, system-ui, sans-serif; padding:40px 24px 60px; }
+  .page-title { text-align:center; font:600 28px Rubik, sans-serif; margin-bottom:6px; }
+  .page-sub { text-align:center; color:#8a93a6; font-size:14px; margin-bottom:36px; }
+  .row { display:flex; gap:40px; justify-content:center; flex-wrap:wrap; }
+  .col { display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .label { text-align:center; }
+  .label b { font:600 17px Rubik, sans-serif; display:block; }
+  .label span { color:#8a93a6; font-size:13px; }
+  .phone { width:375px; height:780px; border-radius:46px; overflow:hidden; position:relative;
+           border:10px solid #1a1d24; box-shadow:0 30px 80px rgba(0,0,0,.6); }
+  .notch { position:absolute; top:10px; left:50%; transform:translateX(-50%); width:110px; height:30px;
+           background:#000; border-radius:20px; z-index:20; }
+  .status { height:48px; display:flex; justify-content:space-between; align-items:center; padding:12px 26px 0;
+            font:600 13px Inter, sans-serif; position:relative; z-index:5; }
+  .chip { font-size:12px; padding:5px 10px; border-radius:999px; white-space:nowrap; }
+  .k { font-size:11px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:4px; }
+
+  /* ---------- A: Glass ---------- */
+  .a { background:#04060c; font-family:Inter, sans-serif; }
+  .a::before { content:""; position:absolute; inset:0;
+    background:
+      radial-gradient(260px 260px at 15% 18%, rgba(47,140,255,.55), transparent 70%),
+      radial-gradient(240px 240px at 95% 45%, rgba(139,92,255,.45), transparent 70%),
+      radial-gradient(260px 220px at 30% 95%, rgba(53,224,255,.30), transparent 70%); }
+  .a .glass { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14);
+    backdrop-filter:blur(22px) saturate(160%); -webkit-backdrop-filter:blur(22px) saturate(160%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 10px 40px rgba(0,0,0,.35); }
+  .a .top { position:relative; z-index:2; display:flex; justify-content:space-between; align-items:center; padding:6px 20px 14px; }
+  .a .top h2 { font:600 22px Rubik, sans-serif; }
+  .a .top small { color:#9fb3d9; font-size:12px; }
+  .a .pill { padding:7px 12px; border-radius:999px; font-size:12px; }
+  .a .card { position:relative; z-index:2; margin:0 16px; border-radius:30px; padding:20px; }
+  .a .head { display:flex; gap:14px; align-items:center; }
+  .a .ava { width:62px; height:62px; border-radius:20px; display:grid; place-items:center; font:600 24px Rubik, system-ui, sans-serif;
+    background:linear-gradient(135deg,var(--blue),var(--violet)); box-shadow:0 0 24px rgba(47,140,255,.6); }
+  .a .name { font:600 20px Rubik, sans-serif; }
+  .a .role { color:#a9b6d3; font-size:13px; }
+  .a .ring { margin-left:auto; width:64px; height:64px; position:relative; }
+  .a .ring svg { transform:rotate(-90deg); }
+  .a .ring b { position:absolute; inset:0; display:grid; place-items:center; font:700 17px Rubik, system-ui, sans-serif; }
+  .a .bars { margin:16px 0 14px; display:grid; gap:8px; }
+  .a .bar { display:grid; grid-template-columns:118px 1fr 34px; align-items:center; gap:8px; font-size:12px; color:#b8c4de; }
+  .a .bar i { height:6px; border-radius:6px; background:rgba(255,255,255,.08); position:relative; overflow:hidden; }
+  .a .bar i::after { content:""; position:absolute; inset:0; width:var(--w); border-radius:6px;
+    background:linear-gradient(90deg,var(--blue),var(--cyan)); box-shadow:0 0 10px var(--cyan); }
+  .a .blk { padding:11px 13px; border-radius:16px; background:rgba(255,255,255,.05); margin-bottom:8px; font-size:13.5px; line-height:1.4; }
+  .a .blk .k { color:#7fa8ff; }
+  .a .why { background:linear-gradient(135deg,rgba(47,140,255,.18),rgba(139,92,255,.14)); border:1px solid rgba(120,160,255,.25); }
+  .a .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; }
+  .a .chips .chip { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12); }
+  .a .chips .chip.hit { border-color:var(--cyan); color:var(--cyan); box-shadow:0 0 12px rgba(53,224,255,.35); }
+  .a .actions { position:relative; z-index:2; display:flex; justify-content:center; gap:22px; margin-top:18px; }
+  .a .btn { width:62px; height:62px; border-radius:50%; display:grid; place-items:center; font-size:24px; cursor:pointer; transition:transform .15s; }
+  .a .btn:hover { transform:scale(1.08); }
+  .a .btn.like { width:74px; height:74px; background:linear-gradient(135deg,var(--blue),var(--violet));
+    box-shadow:0 0 30px rgba(47,140,255,.7); border:none; font-size:28px; }
+  .a .tabs { position:absolute; z-index:3; left:16px; right:16px; bottom:16px; height:64px; border-radius:24px;
+    display:flex; justify-content:space-around; align-items:center; font-size:11px; color:#8ea0c4; }
+  .a .tabs div { display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .a .tabs .on { color:#fff; text-shadow:0 0 12px var(--cyan); }
+  .a .tabs em { font-style:normal; font-size:19px; }
+  /* match overlay */
+  .a .match { position:absolute; inset:0; z-index:30; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:18px; padding:30px; background:rgba(4,6,12,.55); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    opacity:0; pointer-events:none; transition:opacity .35s; }
+  .a .match.show { opacity:1; pointer-events:auto; }
+  .a .duo { display:flex; }
+  .a .duo .ava { width:88px; height:88px; border-radius:50%; font-size:32px; border:3px solid #04060c; transition:transform .6s cubic-bezier(.2,1.4,.4,1); }
+  .a .duo .me { background:linear-gradient(135deg,#1fd1a5,var(--cyan)); transform:translateX(-60px); }
+  .a .duo .her { transform:translateX(60px); }
+  .a .match.show .me { transform:translateX(10px); }
+  .a .match.show .her { transform:translateX(-10px); }
+  .a .match h3 { font:700 30px Rubik, system-ui, sans-serif; background:linear-gradient(90deg,var(--cyan),#fff,var(--violet)); -webkit-background-clip:text; color:transparent; }
+  .a .contacts { width:100%; border-radius:22px; padding:14px 16px; display:grid; gap:10px; font-size:14px; }
+  .a .contacts div { display:flex; justify-content:space-between; filter:blur(7px); transition:filter .8s .5s; }
+  .a .match.show .contacts div { filter:blur(0); }
+  .a .contacts span { color:#8ea0c4; }
+  .a .close { font-size:13px; color:#9fb3d9; cursor:pointer; text-decoration:underline; }
+
+  /* ---------- B: Minimal ---------- */
+  .b { background:#08090c; font-family:Inter, sans-serif; }
+  .b .top { padding:8px 22px 18px; }
+  .b .event { display:flex; align-items:center; gap:10px; }
+  .b .cover { width:40px; height:40px; border-radius:12px; background:linear-gradient(135deg,#2f8cff,#0a1a3a); }
+  .b .event b { font:600 15px Rubik, system-ui, sans-serif; display:block; }
+  .b .event span { color:#6f7787; font-size:12px; }
+  .b .seg { display:flex; gap:6px; margin-top:16px; }
+  .b .seg div { padding:7px 14px; border-radius:999px; font-size:13px; color:#8a93a6; border:1px solid #1d2028; }
+  .b .seg .on { background:#f2f4f8; color:#08090c; border-color:#f2f4f8; font-weight:600; }
+  .b .card { margin:0 16px; border:1px solid #1d2028; border-radius:24px; background:#0e1015; overflow:hidden; }
+  .b .hero { height:132px; position:relative; background:
+      linear-gradient(180deg,transparent 40%,#0e1015),
+      radial-gradient(120% 140% at 80% 0%, #2f8cff 0%, #12305e 45%, #0e1015 75%); }
+  .b .hero .ava { position:absolute; left:18px; bottom:-26px; width:72px; height:72px; border-radius:50%; background:#1b2a45;
+    border:4px solid #0e1015; display:grid; place-items:center; font:600 26px Rubik, system-ui, sans-serif; }
+  .b .hero .score { position:absolute; right:16px; top:16px; background:rgba(8,9,12,.7); border:1px solid rgba(255,255,255,.15);
+    padding:6px 12px; border-radius:999px; font:600 13px Inter, system-ui, sans-serif; }
+  .b .hero .score em { font-style:normal; color:#5fb0ff; }
+  .b .body { padding:34px 18px 18px; }
+  .b .name { font:600 24px Rubik, system-ui, sans-serif; letter-spacing:-.01em; }
+  .b .role { color:#8a93a6; font-size:14px; margin-top:2px; }
+  .b .why { margin:16px 0; font-size:15px; line-height:1.5; color:#d9deea; }
+  .b .why mark { background:none; color:#5fb0ff; font-weight:600; }
+  .b .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .b .two div { border:1px solid #1d2028; border-radius:14px; padding:10px 12px; font-size:13px; line-height:1.4; color:#c3c9d6; }
+  .b .two .k { color:#6f7787; }
+  .b .ice { margin-top:12px; border-left:2px solid #2f8cff; padding:4px 0 4px 12px; color:#9aa3b5; font-size:13.5px; font-style:italic; }
+  .b .actions { display:grid; grid-template-columns:1fr 2fr; gap:10px; padding:16px; }
+  .b .actions div { height:52px; border-radius:16px; display:grid; place-items:center; font:600 15px Inter, system-ui, sans-serif; cursor:pointer; }
+  .b .skip { border:1px solid #262a33; color:#c3c9d6; }
+  .b .go { background:#f2f4f8; color:#08090c; }
+  .b .go:hover { background:#fff; }
+  .b .next { text-align:center; color:#4f5665; font-size:12px; }
+
+  /* ---------- C: Badge ---------- */
+  .c { background:#03050a; font-family:Inter, sans-serif; }
+  .c::before { content:""; position:absolute; inset:0;
+    background-image:linear-gradient(rgba(47,140,255,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(47,140,255,.08) 1px,transparent 1px);
+    background-size:28px 28px; mask-image:radial-gradient(circle at 50% 40%, #000 30%, transparent 80%); }
+  .c .top { position:relative; z-index:2; display:flex; justify-content:space-between; padding:6px 22px 0; font:500 12px 'JetBrains Mono', monospace; color:#5f7cae; }
+  .c .lanyard { position:relative; z-index:1; margin:0 auto; width:34px; height:70px;
+    background:repeating-linear-gradient(180deg,#2f8cff 0 8px,#1a5fc4 8px 16px); clip-path:polygon(20% 0,80% 0,100% 100%,0 100%); }
+  .c .stage { perspective:900px; position:relative; z-index:2; margin-top:-6px; }
+  .c .badge { width:300px; margin:0 auto; border-radius:22px; padding:2px; transform-style:preserve-3d; transition:transform .1s;
+    background:conic-gradient(from var(--ang,0deg), #35e0ff, #2f8cff, #8b5cff, #ff5ccf, #35e0ff); }
+  .c .inner { border-radius:20px; background:linear-gradient(160deg,#0b1222,#060912 60%); padding:18px; position:relative; overflow:hidden; }
+  .c .inner::after { content:""; position:absolute; inset:0; pointer-events:none; mix-blend-mode:screen; opacity:.5;
+    background:radial-gradient(220px 160px at var(--mx,50%) var(--my,30%), rgba(53,224,255,.35), transparent 70%); }
+  .c .hole { width:46px; height:8px; border-radius:6px; background:#03050a; margin:0 auto 14px; }
+  .c .bhead { display:flex; justify-content:space-between; align-items:flex-start; }
+  .c .mono { font:500 11px 'JetBrains Mono', monospace; color:#5f7cae; letter-spacing:.05em; }
+  .c .ava { width:70px; height:70px; border-radius:18px; margin:14px 0 12px; background:linear-gradient(135deg,var(--blue),var(--violet));
+    display:grid; place-items:center; font:700 28px Rubik, system-ui, sans-serif; }
+  .c .name { font:700 26px Rubik, system-ui, sans-serif; letter-spacing:-.01em; }
+  .c .role { color:#8fb2ff; font-size:13px; margin-top:2px; }
+  .c .score { font:700 44px Rubik, system-ui, sans-serif; line-height:1; background:linear-gradient(180deg,#fff,#35e0ff); -webkit-background-clip:text; color:transparent; text-align:right; }
+  .c .score small { display:block; font:500 10px 'JetBrains Mono', Consolas, monospace; color:#5f7cae; -webkit-text-fill-color:#5f7cae; margin-top:4px; }
+  .c .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; padding-top:14px; border-top:1px dashed #1f2c47; font-size:12.5px; line-height:1.4; color:#c6d2ea; }
+  .c .grid .k { color:#5f7cae; font:500 10px 'JetBrains Mono', Consolas, monospace; }
+  .c .why { margin-top:12px; font-size:12.5px; color:#9fb3d9; line-height:1.45; }
+  .c .foot { display:flex; justify-content:space-between; align-items:flex-end; margin-top:14px; }
+  .c .tags { display:flex; gap:5px; flex-wrap:wrap; max-width:180px; }
+  .c .tags .chip { font:500 10px 'JetBrains Mono', Consolas, monospace; border:1px solid #23406f; color:#8fb2ff; padding:4px 8px; }
+  .c .qr { width:56px; height:56px; border-radius:8px; background:#e8f1ff; padding:5px; display:grid; grid-template-columns:repeat(7,1fr); gap:1px; }
+  .c .qr i { background:#05070d; border-radius:1px; }
+  .c .qr i.o { background:transparent; }
+  .c .actions { position:relative; z-index:2; display:flex; justify-content:center; gap:14px; margin-top:22px; }
+  .c .actions div { padding:14px 26px; border-radius:14px; font:600 14px Inter, system-ui, sans-serif; cursor:pointer; }
+  .c .skip { border:1px solid #1f2c47; color:#8fb2ff; }
+  .c .go { background:var(--blue); color:#fff; box-shadow:0 0 0 1px #5fb0ff inset, 0 8px 30px rgba(47,140,255,.5); }
+  .c .hint { position:relative; z-index:2; text-align:center; margin-top:12px; font:500 11px 'JetBrains Mono', Consolas, monospace; color:#3c4d6e; }
+</style>
+</head>
+<body>
+  <div class="page-title">SmartMeet — лента, три варианта</div>
+  <div class="page-sub">Один и тот же человек в трёх стилях. В варианте A нажми ♥ — покажет мэтч. Вариант C наклоняется за мышкой.</div>
+
+  <div class="row">
+    <!-- A -->
+    <div class="col">
+      <div class="label"><b>A · Liquid Glass</b><span>как Raycast: стекло, неон, кольцо совпадения</span></div>
+      <div class="phone a">
+        <div class="notch"></div>
+        <div class="status"><span>9:41</span><span>●●● 5G</span></div>
+        <div class="top">
+          <div><h2>Для тебя</h2><small>AI Hackathon Almaty · 30 участников</small></div>
+          <div class="pill glass">3 / 5</div>
+        </div>
+        <div class="card glass">
+          <div class="head">
+            <div class="ava">А</div>
+            <div><div class="name">Алия</div><div class="role">Data Scientist</div></div>
+            <div class="ring">
+              <svg width="64" height="64"><circle cx="32" cy="32" r="27" stroke="rgba(255,255,255,.1)" stroke-width="6" fill="none"/>
+                <circle cx="32" cy="32" r="27" stroke="url(#g)" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="170" stroke-dashoffset="16"
+                  style="filter:drop-shadow(0 0 6px #35e0ff)"/>
+                <defs><linearGradient id="g"><stop offset="0" stop-color="#2f8cff"/><stop offset="1" stop-color="#35e0ff"/></linearGradient></defs></svg>
+              <b>91%</b>
+            </div>
+          </div>
+          <div class="bars">
+            <div class="bar">Взаимная польза<i style="--w:94%"></i>94</div>
+            <div class="bar">Общие интересы<i style="--w:82%"></i>82</div>
+            <div class="bar">Цели совпадают<i style="--w:100%"></i>100</div>
+          </div>
+          <div class="blk why"><div class="k">Почему вы</div>Ты ищешь ML-специалиста, Алия обучает нейросети. Ей нужен фронтенд в команду — это ты.</div>
+          <div class="blk"><div class="k">Предлагает</div>ML-модели, нейросети, анализ данных на Python</div>
+          <div class="chips"><span class="chip hit">AI</span><span class="chip">ML</span><span class="chip">EdTech</span></div>
+        </div>
+        <div class="actions">
+          <div class="btn glass">✕</div>
+          <div class="btn like" onclick="document.getElementById('m').classList.add('show')">♥</div>
+          <div class="btn glass">↻</div>
+        </div>
+        <div class="tabs glass">
+          <div class="on"><em>◎</em>Лента</div><div><em>♥</em>Мэтчи</div><div><em>▣</em>Бейдж</div><div><em>○</em>Профиль</div>
+        </div>
+        <div class="match" id="m">
+          <div class="duo"><div class="ava me">Д</div><div class="ava her">А</div></div>
+          <h3>Взаимный мэтч!</h3>
+          <div style="color:#a9b6d3;font-size:14px;text-align:center">Контакты открыты. Начни с: «Какой датасет возьмёшь на хакатон?»</div>
+          <div class="contacts glass">
+            <div><span>Telegram</span>@aliya_ds</div>
+            <div><span>LinkedIn</span>in/aliya-ds</div>
+            <div><span>GitHub</span>aliya-ml</div>
+          </div>
+          <div class="close" onclick="this.parentElement.classList.remove('show')">Назад к ленте</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- B -->
+    <div class="col">
+      <div class="label"><b>B · Минимализм</b><span>как Luma и Linear: строго, крупный текст, один акцент</span></div>
+      <div class="phone b">
+        <div class="notch"></div>
+        <div class="status"><span>9:41</span><span>●●● 5G</span></div>
+        <div class="top">
+          <div class="event"><div class="cover"></div><div><b>AI Hackathon Almaty</b><span>Сегодня · 30 участников</span></div></div>
+          <div class="seg"><div class="on">Рекомендации</div><div>Мэтчи · 2</div><div>Профиль</div></div>
+        </div>
+        <div class="card">
+          <div class="hero"><div class="ava">А</div><div class="score"><em>91%</em> совпадение</div></div>
+          <div class="body">
+            <div class="name">Алия</div>
+            <div class="role">Data Scientist · ищет команду</div>
+            <div class="why">Ты ищешь <mark>ML-специалиста</mark> — Алия обучает нейросети. Ей нужен <mark>фронтенд</mark> в команду — это ты.</div>
+            <div class="two">
+              <div><div class="k">Предлагает</div>ML-модели, анализ данных</div>
+              <div><div class="k">Ищет</div>Фронтенд в команду</div>
+            </div>
+            <div class="ice">«Какой датасет возьмёшь на хакатон?»</div>
+          </div>
+        </div>
+        <div class="actions"><div class="skip">Пропустить</div><div class="go">Хочу познакомиться</div></div>
+        <div class="next">Ещё 4 рекомендации</div>
+      </div>
+    </div>
+
+    <!-- C -->
+    <div class="col">
+      <div class="label"><b>C · Бейдж участника</b><span>как билеты Next.js Conf: карточка-пропуск с QR</span></div>
+      <div class="phone c">
+        <div class="notch"></div>
+        <div class="status"><span>9:41</span><span>●●● 5G</span></div>
+        <div class="top"><span>SMARTMEET / AI-HACK-ALA</span><span>03 / 05</span></div>
+        <div class="lanyard"></div>
+        <div class="stage">
+          <div class="badge" id="badge">
+            <div class="inner" id="inner">
+              <div class="hole"></div>
+              <div class="bhead">
+                <div><div class="mono">PARTICIPANT #014</div><div class="ava">А</div></div>
+                <div class="score">91<small>MATCH SCORE</small></div>
+              </div>
+              <div class="name">Алия</div>
+              <div class="role">Data Scientist</div>
+              <div class="grid">
+                <div><div class="k">OFFERS</div>ML-модели, нейросети, Python</div>
+                <div><div class="k">SEEKS</div>Фронтенд в команду</div>
+              </div>
+              <div class="why">↳ Ты ищешь ML — она обучает нейросети. Ей нужен фронтенд — это ты.</div>
+              <div class="foot">
+                <div class="tags"><span class="chip">#AI</span><span class="chip">#ML</span><span class="chip">#EdTech</span><span class="chip">GOAL:TEAM</span></div>
+                <div class="qr" id="qr"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="actions"><div class="skip">Дальше</div><div class="go">Познакомиться →</div></div>
+        <div class="hint">// контакты откроются после взаимного мэтча</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // псевдо-QR
+  const qr = document.getElementById('qr');
+  const pat = '1111111100000110111011010101101110110000011111111';
+  for (const ch of pat) { const i = document.createElement('i'); if (ch === '0') i.className = 'o'; qr.appendChild(i); }
+  // 3D-наклон бейджа + блик
+  const phone = document.querySelector('.phone.c'), badge = document.getElementById('badge'), inner = document.getElementById('inner');
+  let ang = 0; setInterval(() => { ang = (ang + 1) % 360; badge.style.setProperty('--ang', ang + 'deg'); }, 30);
+  phone.addEventListener('mousemove', e => {
+    const r = badge.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    badge.style.transform = `rotateY(${(x - .5) * 22}deg) rotateX(${(.5 - y) * 22}deg)`;
+    inner.style.setProperty('--mx', x * 100 + '%'); inner.style.setProperty('--my', y * 100 + '%');
+  });
+  phone.addEventListener('mouseleave', () => { badge.style.transform = ''; });
+</script>
+</body>
+</html>

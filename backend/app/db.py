@@ -23,6 +23,12 @@ def init_db(eng=None):
     with eng.begin() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     Base.metadata.create_all(eng)
+    # лёгкая миграция: существующая dev-БД получает новые колонки
+    with eng.begin() as conn:
+        conn.execute(text("ALTER TABLE events ADD COLUMN IF NOT EXISTS config JSON NOT NULL DEFAULT '{}'"))
+        conn.execute(text("ALTER TABLE events ADD COLUMN IF NOT EXISTS admin_token_hash VARCHAR(64)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_events_admin_token_hash ON events (admin_token_hash)"))
+        conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS answers JSON NOT NULL DEFAULT '{}'"))
 
 
 def get_session():

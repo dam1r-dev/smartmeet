@@ -4,18 +4,11 @@ from sqlalchemy.orm import Session
 
 from ..db import get_session
 from ..deps import current_participant
-from ..matching.explain import get_explainer
-from ..matching.scoring import recommend
 from ..models import Event, Like, Participant
 from ..schemas import LikeIn, LikeOut, MatchOut, MeOut, Recommendation
-from ..service import contacts_of, event_out, mutual_matches, public, vec_arrays
+from ..service import contacts_of, event_config, event_out, mutual_matches, public, recommendations_for
 
 router = APIRouter()
-
-
-def _dump(p: Participant) -> dict:
-    return {"name": p.name, "role": p.role, "offer": p.offer, "seek": p.seek,
-            "interests": list(p.interests or []), "goal": p.goal}
 
 
 @router.get("/me", response_model=MeOut)
@@ -35,15 +28,8 @@ def recommendations(
     seen = set(db.scalars(select(Like.target_id).where(Like.participant_id == p.id)))
     matched = {o.id for o, _ in mutual_matches(db, p)}
     exclude = {idx[t] for t in (seen | matched) if t in idx}
-    off, sk, it = vec_arrays(people)
-    picks = recommend(idx[p.id], off, sk, it, [x.goal for x in people], exclude, limit)
-    ex = get_explainer()
-    out = []
-    for j, score in picks:
-        other = people[j]
-        reason, ice = ex.explain(_dump(p), _dump(other))
-        out.append(Recommendation(participant=public(other), score=round(max(0.0, min(1.0, score)), 4), reason=reason, icebreaker=ice))
-    return out
+    cfg = event_config(db.get(Event, p.event_id))
+    return recommendations_for(people, idx[p.id], exclude, limit, cfg.weights.as_tuple(), cfg.scenario)
 
 
 @router.post("/likes", response_model=LikeOut, response_model_exclude_none=True)

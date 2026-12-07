@@ -1,6 +1,9 @@
 import os
 
-import pytest
+# тесты детерминированы и не качают модель, даже если в .env стоит EMBEDDER=e5
+os.environ["EMBEDDER"] = "hash"
+
+import pytest  # noqa: E402
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 

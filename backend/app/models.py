@@ -6,6 +6,7 @@ from sqlalchemy import JSON, DateTime, ForeignKey, String, Text, UniqueConstrain
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
+from .schemas import default_config
 
 DIM = 384
 
@@ -20,6 +21,8 @@ class Event(Base):
     slug: Mapped[str] = mapped_column(String(100), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    config: Mapped[dict] = mapped_column(JSON, default=default_config, server_default="{}")
+    admin_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
 
 
 class Participant(Base):
@@ -33,6 +36,7 @@ class Participant(Base):
     interests: Mapped[list] = mapped_column(JSON, default=list)
     goal: Mapped[str] = mapped_column(String(20))
     contacts: Mapped[dict] = mapped_column(JSON, default=dict)
+    answers: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     offer_vec = mapped_column(Vector(DIM))

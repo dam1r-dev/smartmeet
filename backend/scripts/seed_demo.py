@@ -1,4 +1,5 @@
 """Засев демо-события: python -m scripts.seed_demo (из папки backend). Пересоздаёт событие 'demo'."""
+import os
 import sys
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from sqlalchemy import delete, select  # noqa: E402
 from app.db import SessionLocal, init_db  # noqa: E402
 from app.deps import hash_token, new_token  # noqa: E402
 from app.models import Event, Participant  # noqa: E402
+from app.schemas import EventConfig, normalize_config  # noqa: E402
 from app.service import compute_vectors  # noqa: E402
 
 # (имя, роль, offer, seek, interests, goal)
@@ -46,6 +48,16 @@ PEOPLE = [
 ]
 
 
+TRACKS = ["AI", "FinTech", "EdTech", "Open"]
+
+
+def _track(interests: list[str]) -> str:
+    for t in ("AI", "FinTech", "EdTech"):
+        if t in interests:
+            return t
+    return "Open"
+
+
 def main():
     init_db()
     with SessionLocal() as db:
@@ -54,18 +66,24 @@ def main():
             db.execute(delete(Participant).where(Participant.event_id == old.id))
             db.delete(old)
             db.commit()
-        ev = Event(slug="demo", name="SmartMeet Demo")
+        admin_token = os.environ.get("DEMO_ADMIN_TOKEN", "demo-admin")
+        cfg = normalize_config(EventConfig(
+            tagline="AI Hackathon Almaty · 14 декабря", scenario="hackathon",
+            fields=[{"id": "track", "label": "Трек", "type": "select", "options": TRACKS, "required": False}],
+        ))
+        ev = Event(slug="demo", name="SmartMeet Demo", config=cfg.model_dump(), admin_token_hash=hash_token(admin_token))
         db.add(ev)
         db.flush()
         for n, (name, role, offer, seek, interests, goal) in enumerate(PEOPLE, 1):
             o, s, i = compute_vectors(offer, seek, interests, role)
             db.add(Participant(
                 event_id=ev.id, name=name, role=role, offer=offer, seek=seek, interests=interests,
-                goal=goal, contacts={"telegram": f"@demo_user_{n}"},
+                goal=goal, answers={"track": _track(interests)}, contacts={"telegram": f"@demo_user_{n}"},
                 token_hash=hash_token(new_token()), offer_vec=o, seek_vec=s, interest_vec=i,
             ))
         db.commit()
     print(f"Создано событие demo, участников: {len(PEOPLE)}")
+    print(f"Токен организатора (X-Admin-Token): {admin_token}")
 
 
 if __name__ == "__main__":

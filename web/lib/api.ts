@@ -1,4 +1,5 @@
-// Типы и клиент API SmartMeet (контракт: docs/API.md)
+// Типы и клиент API SmartMeet (контракт: docs/API.md, docs/ORGANIZER.md)
+import { DEFAULT_CONFIG, PRESETS, applyScenario, normalizeWeights, withDefaults } from "./config";
 
 export type Goal =
   | "team"
@@ -21,11 +22,78 @@ export const GOAL_LABELS: Record<Goal, string> = {
   networking: "Просто знакомлюсь",
 };
 
+export type Theme = "glass" | "minimal" | "badge";
+export type Scenario = "hackathon" | "jobfair" | "conference" | "custom";
+
+export interface Weights {
+  mutual: number;
+  interest: number;
+  goal: number;
+}
+
+export interface FormField {
+  id: string;
+  label: string;
+  type: "text" | "select";
+  options: string[];
+  required: boolean;
+}
+
+export interface Modules {
+  badge: boolean;
+  materials: boolean;
+  telegram: boolean;
+  sponsor_report: boolean;
+  github: boolean;
+}
+
+export interface EventConfig {
+  theme: Theme;
+  accent: string;
+  logo: string | null;
+  tagline: string | null;
+  scenario: Scenario;
+  weights: Weights;
+  goals: Goal[];
+  fields: FormField[];
+  modules: Modules;
+}
+
 export interface EventInfo {
   id: string;
   slug: string;
   name: string;
   participants_count: number;
+  config: EventConfig;
+}
+
+export interface AdminStats {
+  participants: number;
+  likes: number;
+  matches: number;
+}
+
+export interface AdminParticipant {
+  id: string;
+  name: string;
+  role: string;
+}
+
+export interface AdminData {
+  event: EventInfo;
+  stats: AdminStats;
+  participants: AdminParticipant[];
+}
+
+export interface Breakdown {
+  mutual: number;
+  interest: number;
+  goal: number;
+}
+
+export interface PreviewResponse {
+  viewer: PublicProfile | null;
+  recommendations: Recommendation[];
 }
 
 export interface PublicProfile {
@@ -36,6 +104,7 @@ export interface PublicProfile {
   seek: string;
   interests: string[];
   goal: Goal;
+  answers?: Record<string, string>;
 }
 
 export interface Contacts {
@@ -52,6 +121,7 @@ export interface JoinRequest {
   seek: string;
   interests: string[];
   goal: Goal;
+  answers?: Record<string, string>;
   contacts: Contacts;
 }
 
@@ -64,6 +134,7 @@ export interface JoinResponse {
 export interface Recommendation {
   participant: PublicProfile;
   score: number;
+  breakdown?: Breakdown;
   reason: string;
   icebreaker: string;
 }
@@ -77,9 +148,11 @@ export type LikeResponse = { matched: false } | { matched: true; match: Match };
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  details: string[];
+  constructor(status: number, message: string, details: string[] = []) {
     super(message);
     this.status = status;
+    this.details = details;
   }
 }
 
@@ -107,10 +180,35 @@ export function clearToken(slug: string) {
   } catch {}
 }
 
+// ---- токен организатора ----
+const adminKey = (slug: string) => `smartmeet:admin:${slug}`;
+
+export function getAdminToken(slug: string): string | null {
+  try {
+    return localStorage.getItem(adminKey(slug));
+  } catch {
+    return null;
+  }
+}
+export function setAdminToken(slug: string, token: string) {
+  try {
+    localStorage.setItem(adminKey(slug), token);
+  } catch {}
+}
+export function clearAdminToken(slug: string) {
+  try {
+    localStorage.removeItem(adminKey(slug));
+  } catch {}
+}
+
 // ---- fetch-обёртка ----
-async function request<T>(path: string, opts: { method?: string; body?: unknown; token?: string | null } = {}): Promise<T> {
+async function request<T>(
+  path: string,
+  opts: { method?: string; body?: unknown; token?: string | null; adminToken?: string | null } = {},
+): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (opts.token) headers["X-Participant-Token"] = opts.token;
+  if (opts.adminToken) headers["X-Admin-Token"] = opts.adminToken;
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
@@ -123,55 +221,140 @@ async function request<T>(path: string, opts: { method?: string; body?: unknown;
   }
   if (!res.ok) {
     let detail = "";
+    let details: string[] = [];
     try {
       const data = await res.json();
       if (typeof data?.detail === "string") detail = data.detail;
-      else if (Array.isArray(data?.detail)) detail = "Проверьте заполнение полей";
+      else if (Array.isArray(data?.detail)) {
+        detail = "Проверьте заполнение полей";
+        details = data.detail.map((d: { loc?: unknown[]; msg?: string }) => {
+          const where = Array.isArray(d?.loc) ? d.loc.filter((x) => x !== "body").join(" → ") : "";
+          return [where, d?.msg].filter(Boolean).join(": ");
+        });
+      }
     } catch {}
-    throw new ApiError(res.status, detail || `Ошибка сервера (${res.status})`);
+    throw new ApiError(res.status, detail || `Ошибка сервера (${res.status})`, details);
   }
   return (await res.json()) as T;
 }
 
 // ---- демо-данные ----
 const demoProfiles: PublicProfile[] = [
-  { id: "d1", name: "Алия", role: "Data Scientist", offer: "ML-модели, анализ данных, прототипы на Python", seek: "Фронтенд-разработчика в команду на хакатон", interests: ["ML", "EdTech", "NLP"], goal: "team" },
-  { id: "d2", name: "Арман", role: "Product Manager", offer: "Кастдевы, валидация идей, выход на первых клиентов", seek: "Технического кофаундера для B2B SaaS", interests: ["SaaS", "Fintech", "B2B"], goal: "cofounder" },
-  { id: "d3", name: "Мадина", role: "UX/UI дизайнер", offer: "Дизайн интерфейсов, исследования, дизайн-системы", seek: "Команду с сильным продуктовым треком", interests: ["Дизайн", "Mobile", "AI"], goal: "team" },
-  { id: "d4", name: "Тимур", role: "Backend-разработчик", offer: "Python, FastAPI, PostgreSQL, деплой в облако", seek: "Ментора по архитектуре высоконагруженных систем", interests: ["Backend", "DevOps", "Cloud"], goal: "mentee" },
-  { id: "d5", name: "Дана", role: "HR / Tech Recruiter", offer: "Вакансии и стажировки в IT-компаниях Алматы", seek: "Джунов и мидлов с реальными проектами", interests: ["Hiring", "Карьера"], goal: "hire" },
+  { id: "d1", name: "Алия", role: "Data Scientist", offer: "ML-модели, анализ данных, прототипы на Python", seek: "Фронтенд-разработчика в команду на хакатон", interests: ["ML", "EdTech", "NLP"], goal: "team", answers: { track: "AI" } },
+  { id: "d2", name: "Арман", role: "Product Manager", offer: "Кастдевы, валидация идей, выход на первых клиентов", seek: "Технического кофаундера для B2B SaaS", interests: ["SaaS", "Fintech", "B2B"], goal: "cofounder", answers: { track: "FinTech" } },
+  { id: "d3", name: "Мадина", role: "UX/UI дизайнер", offer: "Дизайн интерфейсов, исследования, дизайн-системы", seek: "Команду с сильным продуктовым треком", interests: ["Дизайн", "Mobile", "AI"], goal: "team", answers: { track: "Cloud" } },
+  { id: "d4", name: "Тимур", role: "Backend-разработчик", offer: "Python, FastAPI, PostgreSQL, деплой в облако", seek: "Ментора по архитектуре высоконагруженных систем", interests: ["Backend", "DevOps", "Cloud"], goal: "mentee", answers: { track: "Cloud" } },
+  { id: "d5", name: "Дана", role: "HR / Tech Recruiter", offer: "Вакансии и стажировки в IT-компаниях Алматы", seek: "Джунов и мидлов с реальными проектами", interests: ["Hiring", "Карьера"], goal: "hire", answers: {} },
+  { id: "d6", name: "Руслан", role: "Engineering Lead", offer: "Разбор архитектуры, код-ревью, карьерные советы", seek: "Талантливых джунов для менторства", interests: ["Backend", "Cloud", "Карьера"], goal: "mentor", answers: { track: "Cloud" } },
+  { id: "d7", name: "Ева", role: "Startup Founder", offer: "Пилоты с корпоративными клиентами, выход на рынок", seek: "Технологических партнёров для пилотов", interests: ["B2B", "SaaS", "Fintech"], goal: "partners", answers: { track: "FinTech" } },
+  { id: "d8", name: "Алексей", role: "Mobile-разработчик", offer: "React Native, Flutter, публикация в сторах", seek: "Дизайнера и продакта в команду", interests: ["Mobile", "Дизайн", "EdTech"], goal: "team", answers: { track: "AI" } },
 ];
-const demoRecs: Recommendation[] = [
-  { participant: demoProfiles[0], score: 0.91, reason: "Вы ищете ML-инженера в команду, а Алия ищет фронтенд-разработчика — ваши навыки закрывают потребности друг друга.", icebreaker: "Привет! Ты ещё ищешь фронтенд в команду на хакатон?" },
-  { participant: demoProfiles[1], score: 0.84, reason: "Арман валидирует B2B-идею и ищет технического партнёра, а вы умеете быстро собирать интерфейсы на Next.js.", icebreaker: "Привет! Расскажи про свою B2B-идею — какую боль решаете?" },
-  { participant: demoProfiles[2], score: 0.78, reason: "Мадина делает дизайн-системы, а вам нужен дизайн для командного проекта. Общий интерес — AI-продукты.", icebreaker: "Привет! Покажешь свои работы по дизайн-системам?" },
-  { participant: demoProfiles[3], score: 0.7, reason: "Тимур пишет бэкенд на FastAPI, а в вашей команде как раз не хватает серверной части.", icebreaker: "Привет! Ты уже определился с командой на хакатон?" },
-  { participant: demoProfiles[4], score: 0.62, reason: "Дана ищет разработчиков с реальными проектами — у вас есть опыт, который можно показать.", icebreaker: "Привет! Какие стажировки сейчас открыты у вас?" },
-];
+const demoViewer: PublicProfile = { id: "d0", name: "Дамир", role: "Frontend-разработчик", offer: "React, Next.js, дизайн интерфейсов", seek: "ML-инженера в команду на хакатон", interests: ["AI", "EdTech", "Mobile"], goal: "team", answers: { track: "AI" } };
+// [взаимная польза, общие интересы, совпадение целей] для зрителя по умолчанию
+const demoBase: Record<string, [number, number, number]> = {
+  d1: [0.95, 0.9, 0.5], d2: [0.8, 0.7, 0.3], d3: [0.7, 0.85, 0.95], d4: [0.6, 0.5, 0.6],
+  d5: [0.85, 0.2, 1], d6: [0.55, 0.88, 0.4], d7: [0.5, 0.6, 0.85], d8: [0.7, 0.3, 0.25],
+};
+const demoText: Record<string, [string, string]> = {
+  d1: ["Вы ищете ML-инженера в команду, а Алия ищет фронтенд-разработчика — ваши навыки закрывают потребности друг друга.", "Привет! Ты ещё ищешь фронтенд в команду на хакатон?"],
+  d2: ["Арман валидирует B2B-идею и ищет технического партнёра, а вы умеете быстро собирать интерфейсы на Next.js.", "Привет! Расскажи про свою B2B-идею — какую боль решаете?"],
+  d3: ["Мадина делает дизайн-системы, а вам нужен дизайн для командного проекта. Общий интерес — AI-продукты.", "Привет! Покажешь свои работы по дизайн-системам?"],
+  d4: ["Тимур пишет бэкенд на FastAPI, а в вашей команде как раз не хватает серверной части.", "Привет! Ты уже определился с командой на хакатон?"],
+  d5: ["Дана ищет разработчиков с реальными проектами — у вас есть опыт, который можно показать.", "Привет! Какие стажировки сейчас открыты у вас?"],
+  d6: ["Руслан готов делиться опытом по архитектуре, а у вас как раз есть вопросы по масштабированию.", "Привет! Можно задать пару вопросов по архитектуре?"],
+  d7: ["Ева ищет технологических партнёров для пилотов, а вы умеете быстро делать прототипы.", "Привет! Какой пилот вы сейчас запускаете?"],
+  d8: ["Алексей собирает мобильную команду и ищет дизайнера — у вас совпадают интересы к EdTech.", "Привет! Что собираетесь делать на хакатоне?"],
+};
 const demoContacts: Contacts[] = [
   { telegram: "@aliya_ds", github: "aliya-ds", email: "aliya@example.com" },
   { telegram: "@arman_pm", linkedin: "https://linkedin.com/in/arman-pm" },
 ];
 
-interface DemoState { liked: Set<string>; skipped: Set<string>; matches: Match[] }
-const demo: DemoState = { liked: new Set(), skipped: new Set(), matches: [] };
-const delay = () => new Promise((r) => setTimeout(r, 250));
+function hash(str: string): number {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  return h;
+}
+const clamp01 = (x: number) => Math.max(0.02, Math.min(1, x));
 
+/** Локальный подбор для демо и для пустых событий (пример в превью): ранжирует по весам. */
+export function sampleRecommendations(weights: Weights, viewerId?: string | null, limit = 8): Recommendation[] {
+  const w = normalizeWeights(weights);
+  return demoProfiles
+    .filter((p) => p.id !== viewerId)
+    .map((p) => {
+      const [m, i, g] = demoBase[p.id];
+      const j = (k: string) => (viewerId && viewerId !== "me" && viewerId !== "d0" ? ((hash(viewerId + p.id + k) % 21) - 10) / 100 : 0);
+      const b: Breakdown = { mutual: clamp01(m + j("m")), interest: clamp01(i + j("i")), goal: clamp01(g + j("g")) };
+      const score = w.mutual * b.mutual + w.interest * b.interest + w.goal * b.goal;
+      return { participant: p, score: Math.round(score * 1000) / 1000, breakdown: b, reason: demoText[p.id][0], icebreaker: demoText[p.id][1] };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+}
+
+interface DemoState { liked: Set<string>; skipped: Set<string>; matches: Match[]; slug: string }
+const demo: DemoState = { liked: new Set(), skipped: new Set(), matches: [], slug: "demo" };
+const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
+
+const DEMO_ADMIN_TOKEN = "demo-admin";
+interface DemoEventRec { name: string; config: EventConfig }
+const demoKey = (slug: string) => `smartmeet:demo:event:${slug}`;
+
+function demoLoad(slug: string): DemoEventRec {
+  try {
+    const raw = localStorage.getItem(demoKey(slug));
+    if (raw) {
+      const r = JSON.parse(raw) as DemoEventRec;
+      return { name: r.name, config: withDefaults(r.config) };
+    }
+  } catch {}
+  const name = slug === "demo" ? "KazIT Meetup #5" : `Событие ${slug}`;
+  if (slug === "demo") {
+    return {
+      name,
+      config: {
+        ...DEFAULT_CONFIG,
+        theme: "glass",
+        tagline: "14 декабря · Алматы",
+        fields: [{ id: "track", label: "Трек", type: "select", options: ["AI", "FinTech", "Cloud"], required: true }],
+      },
+    };
+  }
+  return { name, config: { ...DEFAULT_CONFIG } };
+}
+function demoSave(slug: string, rec: DemoEventRec) {
+  try {
+    localStorage.setItem(demoKey(slug), JSON.stringify(rec));
+  } catch {}
+}
 function demoEvent(slug: string): EventInfo {
-  return { id: "demo-event", slug, name: slug === "demo" ? "KazIT Meetup #5" : `Событие ${slug}`, participants_count: 87 };
+  const r = demoLoad(slug);
+  return { id: "demo-event", slug, name: r.name, participants_count: demoProfiles.length + 1, config: r.config };
+}
+function slugify(name: string): string {
+  const s = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  return s || `event-${Math.random().toString(36).slice(2, 7)}`;
+}
+function demoCheckAdmin(slug: string, token: string | null) {
+  void slug;
+  if (!token) throw new ApiError(401, "Нужен токен организатора");
+  if (token !== DEMO_ADMIN_TOKEN) throw new ApiError(403, "Неверный токен организатора");
 }
 
 // ---- публичные функции ----
 export async function getEvent(slug: string): Promise<EventInfo> {
-  if (DEMO) { await delay(); return demoEvent(slug); }
-  return request<EventInfo>(`/events/${encodeURIComponent(slug)}`);
+  if (DEMO) { await delay(); demo.slug = slug; return demoEvent(slug); }
+  const ev = await request<EventInfo>(`/events/${encodeURIComponent(slug)}`);
+  return { ...ev, config: withDefaults(ev.config) };
 }
 
 export async function joinEvent(slug: string, body: JoinRequest): Promise<JoinResponse> {
   if (DEMO) {
     await delay();
+    demo.slug = slug;
     return {
-      participant: { id: "me", name: body.name, role: body.role, offer: body.offer, seek: body.seek, interests: body.interests, goal: body.goal },
+      participant: { id: "me", name: body.name, role: body.role, offer: body.offer, seek: body.seek, interests: body.interests, goal: body.goal, answers: body.answers ?? {} },
       contacts: body.contacts,
       token: "demo-token",
     };
@@ -182,7 +365,10 @@ export async function joinEvent(slug: string, body: JoinRequest): Promise<JoinRe
 export async function getRecommendations(token: string, limit = 5): Promise<Recommendation[]> {
   if (DEMO) {
     await delay();
-    return demoRecs.filter((r) => !demo.liked.has(r.participant.id) && !demo.skipped.has(r.participant.id)).slice(0, limit);
+    const w = applyScenario(demoLoad(demo.slug).config).weights;
+    return sampleRecommendations(w, "me", 8)
+      .filter((r) => !demo.liked.has(r.participant.id) && !demo.skipped.has(r.participant.id))
+      .slice(0, limit);
   }
   return request<Recommendation[]>(`/recommendations?limit=${limit}`, { token });
 }
@@ -212,4 +398,64 @@ export async function getMatches(token: string): Promise<Match[]> {
     return demo.matches;
   }
   return request<Match[]>("/matches", { token });
+}
+
+// ---- организатор ----
+export async function createEvent(name: string, slug?: string): Promise<EventInfo & { admin_token: string }> {
+  if (DEMO) {
+    await delay(400);
+    const s = slug || slugify(name);
+    if (s === "taken") throw new ApiError(409, "Такой адрес уже занят");
+    const config = { ...DEFAULT_CONFIG };
+    demoSave(s, { name, config });
+    return { id: "demo-event", slug: s, name, participants_count: 0, config, admin_token: DEMO_ADMIN_TOKEN };
+  }
+  const ev = await request<EventInfo & { admin_token: string }>("/events", { method: "POST", body: { name, ...(slug ? { slug } : {}) } });
+  return { ...ev, config: withDefaults(ev.config) };
+}
+
+export async function getAdmin(slug: string): Promise<AdminData> {
+  const adminToken = getAdminToken(slug);
+  if (DEMO) {
+    await delay();
+    demoCheckAdmin(slug, adminToken);
+    const event = demoEvent(slug);
+    return {
+      event,
+      stats: { participants: demoProfiles.length + 1, likes: 21, matches: 4 },
+      participants: [demoViewer, ...demoProfiles].map((p) => ({ id: p.id, name: p.name, role: p.role })),
+    };
+  }
+  const d = await request<AdminData>(`/events/${encodeURIComponent(slug)}/admin`, { adminToken });
+  return { ...d, event: { ...d.event, config: withDefaults(d.event.config) } };
+}
+
+export async function updateEvent(slug: string, body: { name?: string; config: EventConfig }): Promise<EventInfo> {
+  const adminToken = getAdminToken(slug);
+  if (DEMO) {
+    await delay(450);
+    demoCheckAdmin(slug, adminToken);
+    const cur = demoLoad(slug);
+    const next = { name: body.name?.trim() || cur.name, config: applyScenario(body.config) };
+    demoSave(slug, next);
+    return demoEvent(slug);
+  }
+  const ev = await request<EventInfo>(`/events/${encodeURIComponent(slug)}`, { method: "PUT", body, adminToken });
+  return { ...ev, config: withDefaults(ev.config) };
+}
+
+export async function previewRecs(
+  slug: string,
+  body: { config: EventConfig; participant_id?: string | null; limit?: number },
+): Promise<PreviewResponse> {
+  const adminToken = getAdminToken(slug);
+  const payload = { config: body.config, limit: body.limit ?? 5, ...(body.participant_id ? { participant_id: body.participant_id } : {}) };
+  if (DEMO) {
+    await delay(300);
+    demoCheckAdmin(slug, adminToken);
+    const viewer = [demoViewer, ...demoProfiles].find((p) => p.id === body.participant_id) ?? demoViewer;
+    const w = body.config.scenario === "custom" ? normalizeWeights(body.config.weights) : PRESETS[body.config.scenario].weights;
+    return { viewer, recommendations: sampleRecommendations(w, viewer.id, payload.limit) };
+  }
+  return request<PreviewResponse>(`/events/${encodeURIComponent(slug)}/preview`, { method: "POST", body: payload, adminToken });
 }

@@ -50,9 +50,12 @@ export default function Home() {
         <p className="text-center text-xs text-ink3">Код указан на QR-плакате мероприятия</p>
       </form>
 
-      <div className="text-center">
+      <div className="flex flex-col items-center gap-3 text-center">
         <Link href="/e/demo" className="text-sm text-cyan hover:underline">
           Демо-событие →
+        </Link>
+        <Link href="/organizer" className="rounded-full border border-line px-4 py-2 text-sm text-ink2 transition hover:border-blue hover:text-ink">
+          Для организаторов
         </Link>
       </div>
     </div>

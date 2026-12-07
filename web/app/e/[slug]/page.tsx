@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ApiError, GOAL_LABELS, getEvent, getToken, joinEvent, setToken, type EventInfo, type Goal } from "@/lib/api";
 import { Chip, ErrorBox, Logo, Spinner } from "@/components/ui";
+import { ThemeScope } from "@/components/ThemeScope";
 
 const MAX_TAGS = 10;
 
@@ -20,7 +21,8 @@ export default function EventPage() {
   const [seek, setSeek] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
-  const [goal, setGoal] = useState<Goal>("networking");
+  const [goal, setGoal] = useState<Goal | "">("");
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [telegram, setTelegram] = useState("");
   const [linkedin, setLinkedin] = useState("");
   const [github, setGithub] = useState("");
@@ -83,6 +85,11 @@ export default function EventPage() {
     };
     if (!Object.keys(contacts).length) er.contacts = "Укажите хотя бы один контакт";
     if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) er.contacts = "Проверьте формат email";
+    for (const f of event?.config.fields ?? []) {
+      const v = (answers[f.id] ?? "").trim();
+      if (f.required && !v) er[`a_${f.id}`] = "Обязательное поле";
+      else if (v.length > 200) er[`a_${f.id}`] = "Не более 200 символов";
+    }
     if (!consent) er.consent = "Нужно согласие на обработку данных";
     setErrors(er);
     setFormError("");
@@ -92,7 +99,12 @@ export default function EventPage() {
     const interests = tagInput.trim() ? [...tags, tagInput.trim().slice(0, 40)].slice(0, MAX_TAGS) : tags;
     setSubmitting(true);
     try {
-      const res = await joinEvent(slug, { name: n, role: r, offer: o, seek: s, interests, goal, contacts });
+      const cleanAnswers: Record<string, string> = {};
+      for (const f of event?.config.fields ?? []) {
+        const v = (answers[f.id] ?? "").trim();
+        if (v) cleanAnswers[f.id] = v;
+      }
+      const res = await joinEvent(slug, { name: n, role: r, offer: o, seek: s, interests, goal: goal && event?.config.goals.includes(goal) ? goal : (event?.config.goals[0] ?? "networking"), answers: cleanAnswers, contacts });
       setToken(slug, res.token);
       router.push(`/e/${slug}/feed`);
     } catch (err) {
@@ -119,14 +131,22 @@ export default function EventPage() {
       </div>
     );
 
+  const goals = event.config.goals;
+  const activeGoal: Goal = goal && goals.includes(goal) ? goal : goals[0];
   const err = (k: string) => (errors[k] ? <p className="mt-1 text-xs text-[#FF7A8A]">{errors[k]}</p> : null);
 
   return (
-    <div className="space-y-5 pb-8">
+    <ThemeScope config={event.config} className="space-y-5 pb-8">
       <header className="pt-2 text-center">
-        <Logo size="text-2xl" />
+        {event.config.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={event.config.logo} alt="" className="mx-auto h-14 w-14 rounded-2xl object-cover" />
+        ) : (
+          <Logo size="text-2xl" />
+        )}
         <p className="mt-4 text-xs uppercase tracking-widest text-ink3">Вы на событии</p>
         <h1 className="glow-text mt-1 font-display text-3xl font-bold leading-tight">{event.name}</h1>
+        {event.config.tagline && <p className="mt-2 text-sm text-ink2">{event.config.tagline}</p>}
         <p className="mt-2 text-sm text-ink3">Участников: {event.participants_count}</p>
       </header>
 
@@ -187,12 +207,32 @@ export default function EventPage() {
         </div>
         <div>
           <label className="mb-1 block text-sm text-ink2" htmlFor="goal">Цель на событии</label>
-          <select id="goal" className="field" value={goal} onChange={(e) => setGoal(e.target.value as Goal)}>
-            {(Object.keys(GOAL_LABELS) as Goal[]).map((g) => (
+          <select id="goal" className="field" value={activeGoal} onChange={(e) => setGoal(e.target.value as Goal)}>
+            {goals.map((g) => (
               <option key={g} value={g}>{GOAL_LABELS[g]}</option>
             ))}
           </select>
         </div>
+
+        {event.config.fields.map((f) => (
+          <div key={f.id}>
+            <label className="mb-1 block text-sm text-ink2" htmlFor={`a_${f.id}`}>
+              {f.label}
+              {f.required && <span className="ml-1 text-[#FF7A8A]" aria-hidden="true">*</span>}
+            </label>
+            {f.type === "select" ? (
+              <select id={`a_${f.id}`} className="field" value={answers[f.id] ?? ""} required={f.required} onChange={(e) => setAnswers({ ...answers, [f.id]: e.target.value })}>
+                <option value="">Выберите…</option>
+                {f.options.map((o) => (
+                  <option key={o} value={o}>{o}</option>
+                ))}
+              </select>
+            ) : (
+              <input id={`a_${f.id}`} className="field" maxLength={200} value={answers[f.id] ?? ""} onChange={(e) => setAnswers({ ...answers, [f.id]: e.target.value })} />
+            )}
+            {err(`a_${f.id}`)}
+          </div>
+        ))}
 
         <fieldset className="space-y-3">
           <legend className="mb-1 text-sm text-ink2">Контакты (хотя бы один) — увидят только взаимные мэтчи</legend>
@@ -205,7 +245,7 @@ export default function EventPage() {
 
         <div>
           <label className="flex items-start gap-3 text-sm text-ink2">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#22E4FF]" />
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-(--cyan)" />
             <span>Согласен на обработку моих данных для подбора знакомств на этом событии</span>
           </label>
           {err("consent")}
@@ -217,6 +257,6 @@ export default function EventPage() {
           {submitting ? "Подбираем людей…" : "Найти людей"}
         </button>
       </form>
-    </div>
+    </ThemeScope>
   );
 }

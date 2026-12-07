@@ -5,12 +5,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .db import init_db
+from .matching.embedder import get_embedder
 from .routes import events, me
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    get_embedder().embed(["warmup"])  # e5 грузится заранее, а не на первом запросе участника
     yield
 
 

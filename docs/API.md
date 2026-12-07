@@ -110,6 +110,10 @@ X-Participant-Token: <token>
 ### `GET /health`
 Ответ `200`: `{"status": "ok"}`.
 
+## Настройки события и экран организатора
+
+`POST /events` дополнительно возвращает `admin_token`; `EventOut` содержит `config`; `Recommendation` — `breakdown`; анкета участника — `answers`. Новые эндпоинты `GET /events/{slug}/admin`, `PUT /events/{slug}`, `POST /events/{slug}/preview` (заголовок `X-Admin-Token`) описаны в [ORGANIZER.md](ORGANIZER.md).
+
 ## Правила приватности
 
 - Контакты другого участника API отдаёт только после взаимного `like`.

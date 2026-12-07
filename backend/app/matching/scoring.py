@@ -21,7 +21,31 @@ GOAL_NETWORKING = 0.5
 GOAL_DEFAULT = 0.3
 
 
-def goal_compat(gi: str, gj: str) -> float:
+def _sym(pairs: dict[tuple[str, str], float]) -> dict[tuple[str, str], float]:
+    return {**pairs, **{(b, a): v for (a, b), v in pairs.items()}}
+
+
+# Сценарий события меняет не только веса, но и то, какие цели считаются совместимыми.
+# (таблица пар, значение для networking, значение по умолчанию)
+SCENARIO_GOALS: dict[str, tuple[dict[tuple[str, str], float], float, float]] = {
+    "hackathon": (_sym({
+        ("team", "team"): 1.0, ("cofounder", "cofounder"): 0.9, ("mentee", "mentor"): 0.9,
+        ("team", "mentor"): 0.6, ("team", "cofounder"): 0.6, ("partners", "partners"): 0.4,
+        ("job", "hire"): 0.25,
+    }), 0.35, 0.1),
+    "jobfair": (_sym({
+        ("job", "hire"): 1.0, ("mentee", "mentor"): 0.5, ("mentee", "hire"): 0.6,
+        ("job", "mentor"): 0.4, ("partners", "partners"): 0.3, ("team", "team"): 0.2,
+    }), 0.25, 0.05),
+}
+
+
+def goal_compat(gi: str, gj: str, scenario: str | None = None) -> float:
+    if scenario in SCENARIO_GOALS:
+        table, net, default = SCENARIO_GOALS[scenario]
+        if (gi, gj) in table:
+            return table[(gi, gj)]
+        return net if "networking" in (gi, gj) else default
     if (gi, gj) in GOAL_COMPAT:
         return GOAL_COMPAT[(gi, gj)]
     if gi == "networking" or gj == "networking":
@@ -76,21 +100,34 @@ def harmonic(f_ij: np.ndarray, f_ji: np.ndarray) -> np.ndarray:
     return np.where(s == 0, 0.0, 2.0 * f_ij * f_ji / safe)
 
 
-def goal_matrix(goals: list[str]) -> np.ndarray:
+def goal_matrix(goals: list[str], scenario: str | None = None) -> np.ndarray:
     n = len(goals)
     g = np.zeros((n, n))
     for i in range(n):
         for j in range(n):
-            g[i, j] = goal_compat(goals[i], goals[j])
+            g[i, j] = goal_compat(goals[i], goals[j], scenario)
     return g
 
 
-def score_matrix(offer: np.ndarray, seek: np.ndarray, interest: np.ndarray, goals: list[str]) -> np.ndarray:
-    """Полная матрица Score (n,n); Score[i,j] — оценка пары для участника i. Диагональ = 0."""
+DEFAULT_WEIGHTS = (W_M, W_I, W_G)
+
+
+def score_components(offer: np.ndarray, seek: np.ndarray, interest: np.ndarray, goals: list[str],
+                     scenario: str | None = None):
+    """Компоненты формулы (M, I, G), каждая матрица (n,n), значения 0..1."""
     f = to_percentiles(cosine_matrix(seek, offer))  # f[i,j] = cos(seek_i, offer_j)
     inter = to_percentiles(cosine_matrix(interest, interest))
-    m = harmonic(f, f.T)
-    s = W_M * m + W_I * inter + W_G * goal_matrix(goals)
+    return harmonic(f, f.T), inter, goal_matrix(goals, scenario)
+
+
+def score_matrix(
+    offer: np.ndarray, seek: np.ndarray, interest: np.ndarray, goals: list[str],
+    weights: tuple[float, float, float] = DEFAULT_WEIGHTS,
+) -> np.ndarray:
+    """Полная матрица Score (n,n); Score[i,j] — оценка пары для участника i. Диагональ = 0."""
+    m, inter, g = score_components(offer, seek, interest, goals)
+    wm, wi, wg = weights
+    s = wm * m + wi * inter + wg * g
     np.fill_diagonal(s, 0.0)
     return s
 
@@ -121,6 +158,28 @@ def mmr_select(
     return [idx[c] for c in chosen]
 
 
+def recommend_detailed(
+    me: int,
+    offer: np.ndarray,
+    seek: np.ndarray,
+    interest: np.ndarray,
+    goals: list[str],
+    exclude: set[int] | None = None,
+    k: int = 5,
+    weights: tuple[float, float, float] = DEFAULT_WEIGHTS,
+    scenario: str | None = None,
+) -> list[tuple[int, float, tuple[float, float, float]]]:
+    """(индекс, Score, (M, I, G)) топ-k кандидатов для участника me."""
+    exclude = set(exclude or ()) | {me}
+    m, inter, g = score_components(offer, seek, interest, goals, scenario)
+    wm, wi, wg = weights
+    s = wm * m + wi * inter + wg * g
+    np.fill_diagonal(s, 0.0)
+    cand = [j for j in range(len(goals)) if j not in exclude]
+    picked = mmr_select(s[me], offer, k, candidate_idx=cand)
+    return [(j, float(s[me, j]), (float(m[me, j]), float(inter[me, j]), float(g[me, j]))) for j in picked]
+
+
 def recommend(
     me: int,
     offer: np.ndarray,
@@ -129,10 +188,7 @@ def recommend(
     goals: list[str],
     exclude: set[int] | None = None,
     k: int = 5,
+    weights: tuple[float, float, float] = DEFAULT_WEIGHTS,
 ) -> list[tuple[int, float]]:
     """Индексы (в переданных массивах) и Score топ-k кандидатов для участника me."""
-    exclude = set(exclude or ()) | {me}
-    s = score_matrix(offer, seek, interest, goals)
-    cand = [j for j in range(len(goals)) if j not in exclude]
-    picked = mmr_select(s[me], offer, k, candidate_idx=cand)
-    return [(j, float(s[me, j])) for j in picked]
+    return [(j, sc) for j, sc, _ in recommend_detailed(me, offer, seek, interest, goals, exclude, k, weights)]

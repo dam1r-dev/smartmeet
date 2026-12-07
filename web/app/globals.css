@@ -38,18 +38,18 @@ body {
 
 .glow-text {
   color: var(--cyan);
-  text-shadow: 0 0 14px rgba(34, 228, 255, 0.65), 0 0 32px rgba(34, 228, 255, 0.35);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--cyan) 65%, transparent), 0 0 32px color-mix(in srgb, var(--cyan) 35%, transparent);
 }
 
 .btn-accent {
   background: var(--cyan);
   color: #05070f;
   font-weight: 600;
-  box-shadow: 0 0 18px rgba(34, 228, 255, 0.55);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--cyan) 55%, transparent);
   transition: transform 0.1s, box-shadow 0.2s, opacity 0.2s;
 }
 .btn-accent:hover:not(:disabled) {
-  box-shadow: 0 0 28px rgba(34, 228, 255, 0.8);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--cyan) 80%, transparent);
 }
 .btn-accent:active:not(:disabled) {
   transform: scale(0.98);
@@ -84,7 +84,7 @@ body {
 }
 .field:focus {
   border-color: var(--cyan);
-  box-shadow: 0 0 0 3px rgba(34, 228, 255, 0.15);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 15%, transparent);
 }
 
 .neon-card {
@@ -92,4 +92,24 @@ body {
   border: 1px solid var(--border);
   border-radius: 20px;
   box-shadow: 0 0 24px rgba(59, 130, 255, 0.12);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+@keyframes phone-loading {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+.phone-loading {
+  animation: phone-loading 1s ease-in-out infinite;
+}
+
+@media (max-height: 920px) and (min-width: 1024px) {
+  .phone-fit {
+    zoom: 0.86;
+  }
 }
