@@ -1,5 +1,5 @@
 // Типы и клиент API SmartMeet (контракт: docs/API.md, docs/ORGANIZER.md)
-import { DEFAULT_CONFIG, PRESETS, applyScenario, normalizeWeights, withDefaults } from "./config";
+import { DEFAULT_CARD_DESIGN, DEFAULT_CONFIG, PRESETS, applyScenario, normalizeWeights, withDefaults } from "./config";
 
 export type Goal =
   | "team"
@@ -47,7 +47,34 @@ export interface Modules {
   github: boolean;
 }
 
+export type Phase = "live" | "finished";
+
+export interface CertificateConfig {
+  enabled: boolean;
+  title: string;
+  signer: string;
+}
+
+export type CardMaterial = "metal" | "matte" | "glossy" | "holo" | "glass" | "carbon";
+export type CardFont = "unbounded" | "rubik" | "inter" | "mono" | "serif";
+export type CardLayout = "classic" | "centered" | "minimal";
+
+export interface CardDesign {
+  material: CardMaterial;
+  base: string;
+  text_color: string;
+  image: string | null;
+  image_opacity: number;
+  title: string | null;
+  subtitle: string | null;
+  font: CardFont;
+  layout: CardLayout;
+}
+
 export interface EventConfig {
+  card_design: CardDesign;
+  phase: Phase;
+  certificate: CertificateConfig;
   theme: Theme;
   accent: string;
   logo: string | null;
@@ -129,6 +156,43 @@ export interface JoinResponse {
   participant: PublicProfile;
   contacts: Contacts;
   token: string;
+  card_code: string;
+}
+
+export interface MeResponse {
+  participant: PublicProfile;
+  contacts: Contacts;
+  event: EventInfo;
+  card_code: string;
+}
+
+export type MaterialKind = "photo" | "video" | "slides" | "link";
+
+export interface Material {
+  id: string;
+  kind: MaterialKind;
+  title: string;
+  url: string;
+  created_at: string;
+}
+
+export type Relation = "anonymous" | "none" | "liked" | "matched" | "self";
+
+export interface CardOut {
+  code: string;
+  participant: PublicProfile;
+  event: EventInfo;
+  relation: Relation;
+  contacts: Contacts | null;
+  materials: Material[];
+  matches: Match[];
+}
+
+export interface CardRow {
+  participant_id: string;
+  name: string;
+  role: string;
+  card_code: string;
 }
 
 export interface Recommendation {
@@ -201,6 +265,24 @@ export function clearAdminToken(slug: string) {
   } catch {}
 }
 
+// ---- код карты участника (запоминаем после регистрации) ----
+const cardKey = (slug: string) => `smartmeet:card:${slug}`;
+const cardSlugKey = (code: string) => `smartmeet:cardslug:${code.toUpperCase()}`;
+
+export function getCardCode(slug: string): string | null {
+  try {
+    return localStorage.getItem(cardKey(slug));
+  } catch {
+    return null;
+  }
+}
+export function setCardCode(slug: string, code: string) {
+  try {
+    localStorage.setItem(cardKey(slug), code);
+    localStorage.setItem(cardSlugKey(code), slug);
+  } catch {}
+}
+
 // ---- fetch-обёртка ----
 async function request<T>(
   path: string,
@@ -235,6 +317,7 @@ async function request<T>(
     } catch {}
     throw new ApiError(res.status, detail || `Ошибка сервера (${res.status})`, details);
   }
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
@@ -298,6 +381,8 @@ const demo: DemoState = { liked: new Set(), skipped: new Set(), matches: [], slu
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
 const DEMO_ADMIN_TOKEN = "demo-admin";
+export const DEMO_CARD_CODE = "DEMO2025";
+export const DEMO_SELF_CODE = "DEMOME01";
 interface DemoEventRec { name: string; config: EventConfig }
 const demoKey = (slug: string) => `smartmeet:demo:event:${slug}`;
 
@@ -317,6 +402,7 @@ function demoLoad(slug: string): DemoEventRec {
         ...DEFAULT_CONFIG,
         theme: "glass",
         tagline: "14 декабря · Алматы",
+        card_design: { ...DEFAULT_CARD_DESIGN, material: "holo", base: "#0d1b3a", title: "KazIT Meetup", subtitle: "Алматы · 14.12" },
         fields: [{ id: "track", label: "Трек", type: "select", options: ["AI", "FinTech", "Cloud"], required: true }],
       },
     };
@@ -353,13 +439,14 @@ export async function joinEvent(slug: string, body: JoinRequest): Promise<JoinRe
   if (DEMO) {
     await delay();
     demo.slug = slug;
-    return {
-      participant: { id: "me", name: body.name, role: body.role, offer: body.offer, seek: body.seek, interests: body.interests, goal: body.goal, answers: body.answers ?? {} },
-      contacts: body.contacts,
-      token: "demo-token",
-    };
+    const participant: PublicProfile = { id: "me", name: body.name, role: body.role, offer: body.offer, seek: body.seek, interests: body.interests, goal: body.goal, answers: body.answers ?? {} };
+    try { localStorage.setItem("smartmeet:demo:me", JSON.stringify({ participant, contacts: body.contacts })); } catch {}
+    setCardCode(slug, DEMO_SELF_CODE);
+    return { participant, contacts: body.contacts, token: "demo-token", card_code: DEMO_SELF_CODE };
   }
-  return request<JoinResponse>(`/events/${encodeURIComponent(slug)}/participants`, { method: "POST", body });
+  const res = await request<JoinResponse>(`/events/${encodeURIComponent(slug)}/participants`, { method: "POST", body });
+  if (res.card_code) setCardCode(slug, res.card_code);
+  return res;
 }
 
 export async function getRecommendations(token: string, limit = 5): Promise<Recommendation[]> {
@@ -458,4 +545,131 @@ export async function previewRecs(
     return { viewer, recommendations: sampleRecommendations(w, viewer.id, payload.limit) };
   }
   return request<PreviewResponse>(`/events/${encodeURIComponent(slug)}/preview`, { method: "POST", body: payload, adminToken });
+}
+
+// ---- карта (SmartPass) ----
+function demoMaterialsKey(slug: string) { return `smartmeet:demo:materials:${slug}`; }
+function demoMaterials(slug: string): Material[] {
+  try {
+    const raw = localStorage.getItem(demoMaterialsKey(slug));
+    if (raw) return JSON.parse(raw) as Material[];
+  } catch {}
+  const now = new Date().toISOString();
+  return [
+    { id: "m1", kind: "photo", title: "Фотоальбом события", url: "https://example.com/album", created_at: now },
+    { id: "m2", kind: "video", title: "Запись главной сцены", url: "https://example.com/video", created_at: now },
+    { id: "m3", kind: "slides", title: "Презентации спикеров", url: "https://example.com/slides", created_at: now },
+    { id: "m4", kind: "link", title: "Чат участников в Telegram", url: "https://t.me/example", created_at: now },
+  ];
+}
+function demoSaveMaterials(slug: string, list: Material[]) {
+  try { localStorage.setItem(demoMaterialsKey(slug), JSON.stringify(list)); } catch {}
+}
+
+function demoSelf(): { participant: PublicProfile; contacts: Contacts } {
+  try {
+    const raw = localStorage.getItem("smartmeet:demo:me");
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return { participant: demoViewer, contacts: { telegram: "@damir_dev", github: "damir-dev", email: "damir@example.com" } };
+}
+
+async function demoCard(code: string, hasToken: boolean): Promise<CardOut> {
+  await delay(350);
+  const up = code.toUpperCase();
+  const slug = "demo";
+  const event = demoEvent(slug);
+  const finished = event.config.phase === "finished";
+  const materials = finished ? demoMaterials(slug) : [];
+  if (up === DEMO_SELF_CODE) {
+    const me = demoSelf();
+    const matches = demo.matches.length ? demo.matches : demoProfiles.slice(0, 2).map((p, i) => ({ participant: p, contacts: demoContacts[i] }));
+    return { code: up, participant: me.participant, event, relation: hasToken ? "self" : "anonymous", contacts: hasToken ? me.contacts : null, materials, matches: hasToken ? matches : [] };
+  }
+  const idx = up === DEMO_CARD_CODE ? 0 : demoProfiles.findIndex((_, i) => `DEMO${2025 + i}` === up);
+  if (idx < 0) throw new ApiError(404, "Карта не найдена");
+  const p = demoProfiles[idx];
+  let relation: Relation = "anonymous";
+  if (hasToken) {
+    relation = demo.matches.some((m) => m.participant.id === p.id) ? "matched" : demo.liked.has(p.id) ? "liked" : "none";
+  }
+  return { code: up, participant: p, event, relation, contacts: relation === "matched" ? (demoContacts[idx] ?? {}) : null, materials, matches: [] };
+}
+
+/** Публичная страница карты. Токен участника берём из localStorage события карты. */
+export async function getCard(code: string): Promise<CardOut> {
+  const c = encodeURIComponent(code);
+  if (DEMO) {
+    return demoCard(code, !!getToken("demo"));
+  }
+  // если уже знаем, к какому событию относится код — сразу отправляем токен
+  let knownSlug: string | null = null;
+  try { knownSlug = localStorage.getItem(cardSlugKey(code)); } catch {}
+  const first = await request<CardOut>(`/cards/${c}`, { token: knownSlug ? getToken(knownSlug) : null });
+  let card = first;
+  if (first.relation === "anonymous") {
+    const t = getToken(first.event.slug);
+    if (t && !(knownSlug === first.event.slug)) card = await request<CardOut>(`/cards/${c}`, { token: t });
+  }
+  try { localStorage.setItem(cardSlugKey(code), card.event.slug); } catch {}
+  return { ...card, materials: card.materials ?? [], matches: card.matches ?? [], event: { ...card.event, config: withDefaults(card.event.config) } };
+}
+
+/** Код карты текущего участника: из localStorage или через /me. */
+export async function getMyCardCode(slug: string, token: string): Promise<string | null> {
+  const stored = getCardCode(slug);
+  if (stored) return stored;
+  if (DEMO) return DEMO_SELF_CODE;
+  try {
+    const me = await request<MeResponse>("/me", { token });
+    if (me.card_code) {
+      setCardCode(slug, me.card_code);
+      return me.card_code;
+    }
+  } catch {}
+  return null;
+}
+
+export async function listMaterials(slug: string): Promise<Material[]> {
+  const adminToken = getAdminToken(slug);
+  if (DEMO) { await delay(200); demoCheckAdmin(slug, adminToken); return demoMaterials(slug); }
+  return request<Material[]>(`/events/${encodeURIComponent(slug)}/materials`, { adminToken });
+}
+
+export async function addMaterial(slug: string, body: { kind: MaterialKind; title: string; url: string }): Promise<Material> {
+  const adminToken = getAdminToken(slug);
+  if (DEMO) {
+    await delay(250);
+    demoCheckAdmin(slug, adminToken);
+    const list = demoMaterials(slug);
+    if (list.length >= 50) throw new ApiError(422, "Не более 50 материалов на событие");
+    const m: Material = { id: `m${Date.now()}`, ...body, created_at: new Date().toISOString() };
+    demoSaveMaterials(slug, [m, ...list]);
+    return m;
+  }
+  return request<Material>(`/events/${encodeURIComponent(slug)}/materials`, { method: "POST", body, adminToken });
+}
+
+export async function deleteMaterial(slug: string, id: string): Promise<void> {
+  const adminToken = getAdminToken(slug);
+  if (DEMO) {
+    await delay(200);
+    demoCheckAdmin(slug, adminToken);
+    demoSaveMaterials(slug, demoMaterials(slug).filter((m) => m.id !== id));
+    return;
+  }
+  await request<void>(`/events/${encodeURIComponent(slug)}/materials/${encodeURIComponent(id)}`, { method: "DELETE", adminToken });
+}
+
+export async function listCards(slug: string): Promise<CardRow[]> {
+  const adminToken = getAdminToken(slug);
+  if (DEMO) {
+    await delay(250);
+    demoCheckAdmin(slug, adminToken);
+    return [demoViewer, ...demoProfiles].map((p, i) => ({
+      participant_id: p.id, name: p.name, role: p.role,
+      card_code: i === 0 ? DEMO_SELF_CODE : i === 1 ? DEMO_CARD_CODE : `DEMO${2025 + i - 1}`,
+    }));
+  }
+  return request<CardRow[]>(`/events/${encodeURIComponent(slug)}/cards`, { adminToken });
 }

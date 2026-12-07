@@ -114,6 +114,8 @@ X-Participant-Token: <token>
 
 `POST /events` дополнительно возвращает `admin_token`; `EventOut` содержит `config`; `Recommendation` — `breakdown`; анкета участника — `answers`. Новые эндпоинты `GET /events/{slug}/admin`, `PUT /events/{slug}`, `POST /events/{slug}/preview` (заголовок `X-Admin-Token`) описаны в [ORGANIZER.md](ORGANIZER.md).
 
+Карты участников (NFC/QR): `GET /cards/{code}`, `card_code` в `JoinOut`/`MeOut`, материалы и сертификат — см. [CARD.md](CARD.md).
+
 ## Правила приватности
 
 - Контакты другого участника API отдаёт только после взаимного `like`.

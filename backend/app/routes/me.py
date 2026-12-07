@@ -14,7 +14,7 @@ router = APIRouter()
 @router.get("/me", response_model=MeOut)
 def me(p: Participant = Depends(current_participant), db: Session = Depends(get_session)):
     ev = db.get(Event, p.event_id)
-    return MeOut(participant=public(p), contacts=contacts_of(p), event=event_out(db, ev))
+    return MeOut(participant=public(p), contacts=contacts_of(p), event=event_out(db, ev), card_code=p.card_code)
 
 
 @router.get("/recommendations", response_model=list[Recommendation])

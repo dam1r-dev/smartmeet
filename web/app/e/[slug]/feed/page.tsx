@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { getEvent, getRecommendations, sendLike, type EventInfo, type Match, type Recommendation } from "@/lib/api";
+import { getEvent, getMyCardCode, getRecommendations, sendLike, type EventInfo, type Match, type Recommendation } from "@/lib/api";
 import { useSession } from "@/lib/useSession";
 import { ErrorBox, Spinner } from "@/components/ui";
 import { FeedCard, FeedScreen } from "@/components/FeedCard";
@@ -17,6 +17,7 @@ export default function FeedPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [matched, setMatched] = useState<Match | null>(null);
+  const [cardCode, setCardCode] = useState<string | null>(null);
 
   const load = useCallback(() => {
     if (!token) return;
@@ -34,6 +35,11 @@ export default function FeedPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!token) return;
+    getMyCardCode(slug, token).then(setCardCode).catch(() => {});
+  }, [slug, token]);
 
   useEffect(() => {
     getEvent(slug).then(setEvent).catch(() => {});
@@ -65,6 +71,17 @@ export default function FeedPage() {
         position={recs && top ? { i: total - recs.length + 1, total } : undefined}
       >
         <div style={{ position: "relative", zIndex: 2, paddingBottom: 8 }}>
+          {cardCode && (
+            <div className="flex justify-end px-4 pb-2 pt-1">
+              <Link
+                href={`/c/${cardCode}`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-[13px] font-semibold text-white backdrop-blur transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M7 10h4M7 14h2M15 10.5a2.5 2.5 0 1 1 0 .01" /></svg>
+                Моя карта
+              </Link>
+            </div>
+          )}
           {error && (
             <div className="px-4">
               <ErrorBox message={error} onRetry={load} />

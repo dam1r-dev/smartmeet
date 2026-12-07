@@ -1,0 +1,75 @@
+/* Страница карты /c/[code]: стиль «Бейдж» + блоки действий, материалы, скелетон */
+.sm-card { min-height: 100vh; min-height: 100dvh; padding-bottom: 36px; }
+.sm-card .ev { display: flex; align-items: center; gap: 12px; padding: 14px 20px 4px; position: relative; z-index: 2; }
+.sm-card .ev .lg { width: 40px; height: 40px; border-radius: 12px; flex: none; object-fit: cover; display: grid; place-items: center; color: #fff; font: 700 17px var(--font-rubik), system-ui, sans-serif; background: linear-gradient(135deg, var(--a), var(--a3)); }
+.sm-card .ev b { display: block; font: 600 15px/1.2 var(--font-rubik), system-ui, sans-serif; overflow-wrap: anywhere; }
+.sm-card .ev span { display: block; font-size: 12px; color: #8ea2c8; margin-top: 2px; overflow-wrap: anywhere; }
+.sm-card .ev .done { margin-left: auto; flex: none; font: 500 10px var(--font-jbmono), Consolas, monospace; letter-spacing: 0.06em; color: #4ade80; border: 1px solid rgba(74,222,128,0.35); border-radius: 999px; padding: 4px 9px; }
+.sm-card .live { margin-left: auto; flex: none; font: 500 10px var(--font-jbmono), Consolas, monospace; letter-spacing: 0.06em; color: var(--a2); border: 1px solid color-mix(in srgb, var(--a) 45%, transparent); border-radius: 999px; padding: 4px 9px; }
+
+.sm-card .tabbar { display: flex; gap: 4px; margin: 14px 16px 0; padding: 4px; border-radius: 16px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09); position: relative; z-index: 2; }
+.sm-card .tabbar button { flex: 1; min-width: 0; padding: 10px 6px; border-radius: 12px; font: 600 13px var(--font-inter), system-ui, sans-serif; color: #8ea2c8; transition: background 0.15s, color 0.15s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sm-card .tabbar button[aria-selected="true"] { background: var(--a); color: #fff; box-shadow: 0 6px 20px color-mix(in srgb, var(--a) 40%, transparent); }
+
+.sm-card .lanyard { position: relative; margin: 0 auto; width: 34px; height: 56px; background: repeating-linear-gradient(180deg, var(--a) 0 8px, color-mix(in srgb, var(--a) 62%, #000) 8px 16px); clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%); }
+.sm-card .stage { perspective: 900px; position: relative; margin-top: -6px; touch-action: pan-y; }
+.sm-card .badge { width: min(340px, calc(100% - 32px)); }
+.sm-card .tags { max-width: none; flex: 1; min-width: 0; }
+.sm-card .name { overflow-wrap: anywhere; }
+.sm-card .qrbox { flex: none; width: 92px; text-align: center; }
+.sm-card .qrbox svg { display: block; width: 92px; height: 92px; border-radius: 10px; }
+.sm-card .qrbox small { display: block; margin-top: 5px; font: 500 9.5px var(--font-jbmono), Consolas, monospace; letter-spacing: 0.1em; color: #5f7cae; }
+.sm-card .sgrid > div { min-width: 0; overflow-wrap: anywhere; }
+
+.sm-card .panel { width: min(340px, calc(100% - 32px)); margin: 18px auto 0; position: relative; z-index: 2; border-radius: 22px; padding: 18px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); }
+.sm-card .panel.wide { width: min(560px, calc(100% - 32px)); }
+.sm-card .panel h3 { font: 600 17px var(--font-rubik), system-ui, sans-serif; margin: 0 0 4px; }
+.sm-card .panel p { margin: 0; font-size: 13.5px; line-height: 1.5; color: #a9b6d3; }
+.sm-card .panel .lead { font: 500 10.5px var(--font-jbmono), Consolas, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--a2); margin-bottom: 6px; }
+.sm-card .cta { display: block; width: 100%; margin-top: 14px; padding: 15px 18px; border-radius: 16px; text-align: center; font: 600 15px var(--font-inter), system-ui, sans-serif; color: #fff; background: var(--a); box-shadow: 0 0 0 1px var(--a2) inset, 0 10px 34px color-mix(in srgb, var(--a) 50%, transparent); transition: transform 0.1s, filter 0.15s; }
+.sm-card .cta:hover:not(:disabled) { filter: brightness(1.12); }
+.sm-card .cta:active:not(:disabled) { transform: scale(0.98); }
+.sm-card .cta.ghost { background: transparent; box-shadow: none; border: 1px solid rgba(255,255,255,0.18); color: #cbd6ee; }
+.sm-card .state { display: flex; align-items: center; gap: 12px; }
+.sm-card .state .dot { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--a) 22%, transparent); color: var(--a2); }
+.sm-card .state.ok .dot { background: rgba(74,222,128,0.16); color: #4ade80; }
+.sm-card .err { margin-top: 10px; font-size: 13px; color: #ff9aa8; }
+.sm-card .unblur { animation: sm-unblur 0.9s 0.1s both; }
+
+.sm-card .urlrow { display: flex; gap: 8px; margin-top: 12px; }
+.sm-card .urlrow code { flex: 1; min-width: 0; padding: 11px 12px; border-radius: 12px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); font: 500 12px var(--font-jbmono), Consolas, monospace; color: #c6d2ea; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-card .urlrow button { flex: none; padding: 0 16px; border-radius: 12px; font: 600 13px var(--font-inter), system-ui, sans-serif; background: var(--a); color: #fff; min-height: 44px; }
+.sm-card ol.steps { list-style: none; counter-reset: s; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.sm-card ol.steps li { counter-increment: s; display: flex; gap: 12px; font-size: 13.5px; line-height: 1.45; color: #c6d2ea; }
+.sm-card ol.steps li::before { content: counter(s); flex: none; width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; font: 600 13px var(--font-rubik), system-ui, sans-serif; color: #fff; background: color-mix(in srgb, var(--a) 55%, transparent); border: 1px solid var(--a2); }
+.sm-card ol.steps b { color: #fff; font-weight: 600; }
+
+.sm-card .mlist { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.sm-card .mlist > li { border-radius: 16px; padding: 12px 14px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.08); }
+.sm-card .mlist .who { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.sm-card .mlist .who i { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font: 600 14px var(--font-rubik), system-ui, sans-serif; font-style: normal; color: #fff; background: linear-gradient(135deg, var(--a), var(--a3)); flex: none; }
+.sm-card .mlist .who b { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.sm-card .mlist .who span { display: block; font-size: 12px; color: #8ea2c8; overflow-wrap: anywhere; }
+
+.sm-card .mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 18px 16px 0; position: relative; z-index: 2; max-width: 560px; margin: 0 auto; }
+.sm-card .mcard { position: relative; display: flex; flex-direction: column; gap: 12px; min-height: 142px; padding: 14px; border-radius: 20px; background: linear-gradient(160deg, #0b1222, #070b16); border: 1px solid rgba(255,255,255,0.1); transition: transform 0.15s, border-color 0.15s, box-shadow 0.2s; min-width: 0; }
+.sm-card .mcard:hover { transform: translateY(-2px); border-color: var(--a2); box-shadow: 0 10px 30px color-mix(in srgb, var(--a) 25%, transparent); }
+.sm-card .mcard .ico { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--a), var(--a3)); }
+.sm-card .mcard .k { font: 500 10px var(--font-jbmono), Consolas, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: #5f7cae; }
+.sm-card .mcard b { font: 600 14px/1.3 var(--font-inter), system-ui, sans-serif; overflow-wrap: anywhere; color: #eef3ff; }
+.sm-card .mcard .go { position: absolute; top: 12px; right: 14px; color: var(--a2); font-size: 15px; }
+.sm-card .mgrid > li:nth-child(3n+1) > .mcard { grid-column: span 2; min-height: 0; flex-direction: row; align-items: center; }
+.sm-card .mgrid > li:nth-child(3n+1) > .mcard > div:nth-of-type(2) { min-width: 0; padding-right: 22px; }
+.sm-card .empty { margin: 22px 16px 0; border: 1px dashed #1f2c47; border-radius: 22px; padding: 30px 20px; text-align: center; color: #5f7cae; position: relative; z-index: 2; }
+.sm-card .empty b { display: block; font: 600 17px var(--font-rubik), system-ui, sans-serif; color: #dbe5fb; margin-bottom: 6px; }
+
+.sm-card .certbox { display: flex; gap: 14px; align-items: center; }
+.sm-card .certbox .seal { width: 54px; height: 54px; border-radius: 50%; flex: none; display: grid; place-items: center; color: #fff; background: conic-gradient(from 0deg, var(--a2), var(--a), var(--a3), var(--a2)); box-shadow: 0 0 24px color-mix(in srgb, var(--a) 45%, transparent); }
+
+/* скелетон */
+.sm-card .sk { background: linear-gradient(90deg, rgba(255,255,255,0.05) 25%, rgba(255,255,255,0.11) 50%, rgba(255,255,255,0.05) 75%); background-size: 200% 100%; animation: sm-shimmer 1.3s linear infinite; border-radius: 10px; }
+@keyframes sm-shimmer { to { background-position: -200% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-card *, .sm-card *::before, .sm-card *::after { animation: none !important; transition: none !important; }
+}

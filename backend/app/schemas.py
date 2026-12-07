@@ -1,8 +1,9 @@
 import re
 import uuid
+from datetime import datetime
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Goal = Literal["team", "job", "hire", "cofounder", "mentor", "mentee", "partners", "networking"]
 ALL_GOALS = ["team", "job", "hire", "cofounder", "mentor", "mentee", "partners", "networking"]
@@ -63,7 +64,45 @@ class FormField(BaseModel):
         return self
 
 
+class Certificate(BaseModel):
+    enabled: bool = True
+    title: str = Field(default="Сертификат участника", min_length=1, max_length=80)
+    signer: str = Field(default="Оргкомитет", max_length=80)
+
+
+_CARD_IMG = re.compile(r"^data:image/(png|jpeg|webp);base64,")
+
+
+class CardDesign(BaseModel):
+    material: Literal["metal", "matte", "glossy", "holo", "glass", "carbon"] = "metal"
+    base: str = "#1b2a45"
+    text_color: str = "#ffffff"
+    image: Optional[str] = Field(default=None, max_length=600_000)
+    image_opacity: float = Field(default=1.0, ge=0, le=1)
+    title: Optional[str] = Field(default=None, min_length=1, max_length=40)
+    subtitle: Optional[str] = Field(default=None, max_length=60)
+    font: Literal["unbounded", "rubik", "inter", "mono", "serif"] = "unbounded"
+    layout: Literal["classic", "centered", "minimal"] = "classic"
+
+    @field_validator("base", "text_color")
+    @classmethod
+    def _color(cls, v):
+        if not _COLOR.match(v):
+            raise ValueError("color must be #rrggbb")
+        return v
+
+    @field_validator("image")
+    @classmethod
+    def _image(cls, v):
+        if v is not None and not _CARD_IMG.match(v):
+            raise ValueError("image must be a data:image/(png|jpeg|webp);base64 URI")
+        return v
+
+
 class EventConfig(BaseModel):
+    card_design: CardDesign = Field(default_factory=CardDesign)
+    phase: Literal["live", "finished"] = "live"
+    certificate: Certificate = Field(default_factory=Certificate)
     theme: Theme = "minimal"
     accent: str = "#2f8cff"
     logo: Optional[str] = Field(default=None, max_length=300_000)
@@ -234,12 +273,14 @@ class JoinOut(BaseModel):
     participant: PublicProfile
     contacts: Contacts
     token: str
+    card_code: str
 
 
 class MeOut(BaseModel):
     participant: PublicProfile
     contacts: Contacts
     event: EventOut
+    card_code: str
 
 
 class Breakdown(BaseModel):
@@ -269,6 +310,54 @@ class MatchOut(BaseModel):
 class LikeOut(BaseModel):
     matched: bool
     match: Optional[MatchOut] = None
+
+
+MaterialKind = Literal["photo", "video", "slides", "link"]
+
+
+class MaterialIn(BaseModel):
+    kind: MaterialKind
+    title: str = Field(min_length=1, max_length=120)
+    url: str = Field(max_length=1000)
+
+    @field_validator("title", "url", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("url")
+    @classmethod
+    def _https(cls, v):
+        if not v.startswith("https://") or len(v) <= len("https://"):
+            raise ValueError("url must start with https://")
+        return v
+
+
+class MaterialOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    kind: MaterialKind
+    title: str
+    url: str
+    created_at: datetime
+
+
+class CardOut(BaseModel):
+    code: str
+    participant: PublicProfile
+    event: EventOut
+    relation: Literal["anonymous", "none", "liked", "matched", "self"]
+    contacts: Optional[Contacts] = None
+    materials: list[MaterialOut] = Field(default_factory=list)
+    matches: list[MatchOut] = Field(default_factory=list)
+
+
+class CardLink(BaseModel):
+    participant_id: uuid.UUID
+    name: str
+    role: str
+    card_code: str
 
 
 class PreviewIn(BaseModel):

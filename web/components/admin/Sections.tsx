@@ -1,9 +1,12 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useRef, useState } from "react";
-import type { EventConfig, FormField, Goal, Scenario, Theme } from "@/lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, addMaterial, deleteMaterial, listCards, listMaterials } from "@/lib/api";
+import type { CardDesign, CardFont, CardLayout, CardMaterial, EventConfig, FormField, Goal, Material, MaterialKind, Scenario, Theme } from "@/lib/api";
+import { MATERIAL_KINDS, MATERIAL_LABEL, MaterialIcon } from "@/components/MaterialIcon";
 import {
-  ACCENT_SWATCHES, ALL_GOALS, GOAL_SHORT, PRESETS, makeFieldId, newField, normalizeWeights, resizeImageToDataUrl, type PresetScenario,
+  ACCENT_SWATCHES, ALL_GOALS, CARD_FONTS, CARD_FONT_LABEL, CARD_LAYOUTS, CARD_LAYOUT_LABEL, CARD_MATERIALS, CARD_MATERIAL_LABEL, CARD_MATERIAL_SWATCH,
+  GOAL_SHORT, PRESETS, makeFieldId, newField, normalizeWeights, resizeCardImage, resizeImageToDataUrl, type PresetScenario,
 } from "@/lib/config";
 
 type Patch = (p: Partial<EventConfig>) => void;
@@ -15,6 +18,9 @@ export const Icons = {
   target: <svg {...ic}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.2" /></svg>,
   list: <svg {...ic}><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></svg>,
   puzzle: <svg {...ic}><path d="M10 4a2 2 0 1 1 4 0v1h4v4h1a2 2 0 1 1 0 4h-1v4h-4v-1a2 2 0 1 0-4 0v1H6v-4H5a2 2 0 1 1 0-4h1V5h4V4Z" /></svg>,
+  card: <svg {...ic}><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M7 10h4M7 14h2M15.5 9a3 3 0 0 1 0 6M18 7a6 6 0 0 1 0 10" /></svg>,
+  trash: <svg {...ic}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>,
+  download: <svg {...ic}><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" /></svg>,
   copy: <svg {...ic}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h8" /></svg>,
 };
 
@@ -183,6 +189,172 @@ export function AppearanceSection({ cfg, patch }: { cfg: EventConfig; patch: Pat
                 <div className="text-sm font-semibold">{THEME_INFO[t][0]}</div>
                 <div className="hidden text-[11px] leading-tight text-[#7d8bab] sm:block">{THEME_INFO[t][1]}</div>
               </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+
+/* ---------- Дизайн карты ---------- */
+const CARD_BASE_SWATCHES = ["#1b2a45", "#0d1b3a", "#2a1245", "#0f2f2a", "#3a1020", "#111318", "#e9edf5"];
+const CARD_TEXT_SWATCHES = ["#ffffff", "#0b1020", "#ffe9a8", "#22e4ff", "#ffd6f0"];
+const FONT_CSS: Record<CardFont, string> = {
+  unbounded: "var(--font-unbounded)", rubik: "var(--font-rubik)", inter: "var(--font-inter)", mono: "var(--font-jbmono)", serif: "var(--font-playfair)",
+};
+
+function ColorPick({ label, value, swatches, onChange }: { label: string; value: string; swatches: string[]; onChange: (c: string) => void }) {
+  const v = value.toLowerCase();
+  const isPreset = swatches.includes(v);
+  return (
+    <div>
+      <Sub>{label}</Sub>
+      <div className="flex flex-wrap items-center gap-2">
+        {swatches.map((c) => (
+          <button
+            key={c} type="button" aria-label={`${label} ${c}`} aria-pressed={v === c} onClick={() => onChange(c)}
+            className={`h-8 w-8 rounded-full transition hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${v === c ? "ring-2 ring-white ring-offset-2 ring-offset-[#0b0e16]" : "ring-1 ring-white/20"}`}
+            style={{ background: c }}
+          />
+        ))}
+        <label className={`relative grid h-8 w-8 cursor-pointer place-items-center overflow-hidden rounded-full transition hover:scale-110 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-white ${!isPreset ? "ring-2 ring-white ring-offset-2 ring-offset-[#0b0e16]" : "ring-1 ring-white/20"}`} style={{ background: isPreset ? "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)" : value }} title="Свой цвет">
+          <span className="sr-only">Свой цвет: {label}</span>
+          <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : "#1b2a45"} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+        </label>
+        <code className="ml-1 rounded-lg bg-black/30 px-2 py-1 text-xs text-[#9db2dd]">{v}</code>
+      </div>
+    </div>
+  );
+}
+
+function LayoutMini({ layout }: { layout: CardLayout }) {
+  const line = "absolute rounded bg-white/70";
+  return (
+    <div className="relative aspect-[1.586/1] w-full overflow-hidden rounded-lg bg-gradient-to-br from-[#26375c] to-[#0e1628]" aria-hidden="true">
+      {layout === "classic" && (
+        <>
+          <div className="absolute left-[8%] top-[10%] h-[22%] w-[14%] rounded bg-[#2f8cff]" />
+          <div className={line} style={{ left: "8%", bottom: "30%", width: "55%", height: "9%" }} />
+          <div className={`${line} opacity-50`} style={{ left: "8%", bottom: "16%", width: "35%", height: "5%" }} />
+        </>
+      )}
+      {layout === "centered" && (
+        <>
+          <div className="absolute left-1/2 top-[12%] h-[22%] w-[14%] -translate-x-1/2 rounded bg-[#2f8cff]" />
+          <div className={line} style={{ left: "22%", top: "50%", width: "56%", height: "9%" }} />
+          <div className={`${line} opacity-50`} style={{ left: "32%", top: "68%", width: "36%", height: "5%" }} />
+        </>
+      )}
+      {layout === "minimal" && (
+        <>
+          <div className="absolute left-1/2 top-[18%] h-[38%] w-[24%] -translate-x-1/2 rounded bg-[#2f8cff]" />
+          <div className={line} style={{ left: "32%", top: "68%", width: "36%", height: "7%" }} />
+        </>
+      )}
+    </div>
+  );
+}
+
+export function CardDesignSection({ cfg, patch, eventName }: { cfg: EventConfig; patch: Patch; eventName: string }) {
+  const d = cfg.card_design;
+  const set = (p: Partial<CardDesign>) => patch({ card_design: { ...d, ...p } });
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    setErr("");
+    setBusy(true);
+    try {
+      set({ image: await resizeCardImage(f) });
+    } catch (x) {
+      setErr(x instanceof Error ? x.message : "Не удалось загрузить фото");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const pick = (on: boolean) => `rounded-2xl border p-2 text-left transition hover:border-white/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7db6ff] ${on ? "border-[#2f8cff] bg-[#2f8cff]/10 shadow-[0_0_0_3px_rgba(47,140,255,0.15)]" : "border-white/10 bg-white/[0.02]"}`;
+
+  return (
+    <Card icon={Icons.card} title="Дизайн карты" hint="Лицевая сторона коллекционной NFC-карты участника. Оборот с именем и QR создаётся автоматически.">
+      <div>
+        <Sub>Материал</Sub>
+        <div role="radiogroup" aria-label="Материал карты" className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+          {CARD_MATERIALS.map((m: CardMaterial) => (
+            <button key={m} type="button" role="radio" aria-checked={d.material === m} onClick={() => set({ material: m })} className={pick(d.material === m)}>
+              <div className="relative aspect-[1.586/1] w-full overflow-hidden rounded-lg ring-1 ring-white/15" style={{ background: CARD_MATERIAL_SWATCH[m] }} />
+              <div className="px-0.5 pt-1.5 text-center text-xs font-medium">{CARD_MATERIAL_LABEL[m]}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <ColorPick label="Цвет карты" value={d.base} swatches={CARD_BASE_SWATCHES} onChange={(c) => set({ base: c })} />
+        <ColorPick label="Цвет текста" value={d.text_color} swatches={CARD_TEXT_SWATCHES} onChange={(c) => set({ text_color: c })} />
+      </div>
+
+      <div>
+        <Sub>Фото или обложка</Sub>
+        <div className="flex items-center gap-4">
+          <div className="grid h-16 w-24 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-white/20 bg-black/30 text-[#5d6a88]">
+            {d.image ? <img src={d.image} alt="Фото на карте" className="h-full w-full object-cover" /> : <span className="text-xs">нет</span>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={onFile} tabIndex={-1} aria-label="Файл фото для карты" />
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium transition hover:border-white/30 hover:bg-white/10 disabled:opacity-50">
+              {busy ? "Обрабатываем…" : d.image ? "Заменить" : "Загрузить фото"}
+            </button>
+            {d.image && <button type="button" onClick={() => set({ image: null })} className="rounded-xl px-3 py-2 text-sm text-[#ff8a96] transition hover:bg-[#ff4d4f]/10">Удалить</button>}
+          </div>
+        </div>
+        <p className="mt-2 text-xs text-[#6d7a99]">PNG, JPG или WebP. Уменьшим до 1024 px и сожмём.</p>
+        {err && <p role="alert" className="mt-1 text-xs text-[#ff8a96]">{err}</p>}
+        {d.image && (
+          <div className="mt-3 flex items-center gap-3">
+            <label htmlFor="cd-op" className="shrink-0 text-sm text-[#c3cde2]">Прозрачность фото</label>
+            <input id="cd-op" type="range" min={0} max={100} value={Math.round(d.image_opacity * 100)} onChange={(e) => set({ image_opacity: Number(e.target.value) / 100 })} className="h-1.5 w-full max-w-[240px] cursor-pointer accent-[#2f8cff]" />
+            <span className="w-10 text-right text-xs tabular-nums text-[#9db2dd]">{Math.round(d.image_opacity * 100)}%</span>
+          </div>
+        )}
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="cd-title" className="mb-1.5 flex justify-between text-sm text-[#c3cde2]"><span>Заголовок</span><span className="text-xs text-[#6d7a99]">{(d.title ?? "").length}/40</span></label>
+          <input id="cd-title" className={inputCls} maxLength={40} value={d.title ?? ""} placeholder={eventName || "Название события"} onChange={(e) => set({ title: e.target.value || null })} />
+        </div>
+        <div>
+          <label htmlFor="cd-sub" className="mb-1.5 flex justify-between text-sm text-[#c3cde2]"><span>Подзаголовок</span><span className="text-xs text-[#6d7a99]">{(d.subtitle ?? "").length}/60</span></label>
+          <input id="cd-sub" className={inputCls} maxLength={60} value={d.subtitle ?? ""} placeholder={cfg.tagline || "Подпись события"} onChange={(e) => set({ subtitle: e.target.value || null })} />
+        </div>
+      </div>
+
+      <div>
+        <Sub>Шрифт</Sub>
+        <div role="radiogroup" aria-label="Шрифт заголовка" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          {CARD_FONTS.map((f) => (
+            <button key={f} type="button" role="radio" aria-checked={d.font === f} onClick={() => set({ font: f })} className={pick(d.font === f)}>
+              <div className="truncate px-1 py-1 text-lg leading-tight" style={{ fontFamily: FONT_CSS[f], fontWeight: f === "unbounded" ? 700 : 600 }}>{(d.title || eventName || "Aa Яя").slice(0, 14)}</div>
+              <div className="px-1 text-[11px] text-[#7d8bab]">{CARD_FONT_LABEL[f]}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <Sub>Раскладка</Sub>
+        <div role="radiogroup" aria-label="Раскладка лицевой стороны" className="grid grid-cols-3 gap-2.5">
+          {CARD_LAYOUTS.map((l) => (
+            <button key={l} type="button" role="radio" aria-checked={d.layout === l} onClick={() => set({ layout: l })} className={pick(d.layout === l)}>
+              <LayoutMini layout={l} />
+              <div className="px-0.5 pt-1.5 text-center text-xs font-medium">{CARD_LAYOUT_LABEL[l]}</div>
             </button>
           ))}
         </div>
@@ -405,6 +577,224 @@ export function ModulesSection({ cfg, patch }: { cfg: EventConfig; patch: Patch 
           </li>
         ))}
       </ul>
+    </Card>
+  );
+}
+
+/* ---------- Карты и материалы ---------- */
+const MAX_MATERIALS = 50;
+
+function csvCell(v: string): string {
+  // защита от формул в Excel + экранирование кавычек
+  const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+export function CardsSection({ slug, cfg, patch, onAuthError }: { slug: string; cfg: EventConfig; patch: Patch; onAuthError: () => void }) {
+  const [items, setItems] = useState<Material[] | null>(null);
+  const [loadErr, setLoadErr] = useState("");
+  const [kind, setKind] = useState<MaterialKind>("photo");
+  const [title, setTitle] = useState("");
+  const [url, setUrl] = useState("");
+  const [errs, setErrs] = useState<{ title?: string; url?: string; form?: string }>({});
+  const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [csvBusy, setCsvBusy] = useState(false);
+  const [csvMsg, setCsvMsg] = useState("");
+
+  const fail = useCallback((e: unknown, fallback: string): string => {
+    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+      onAuthError();
+      return "";
+    }
+    if (e instanceof ApiError && e.status === 422 && e.details.length) return e.details.join("; ");
+    return e instanceof Error ? e.message : fallback;
+  }, [onAuthError]);
+
+  const reload = useCallback(() => {
+    setLoadErr("");
+    listMaterials(slug).then(setItems).catch((e) => setLoadErr(fail(e, "Не удалось загрузить материалы")));
+  }, [slug, fail]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    reload();
+  }, [reload]);
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    const t = title.trim();
+    const u = url.trim();
+    const er: typeof errs = {};
+    if (t.length < 1 || t.length > 120) er.title = "Название: от 1 до 120 символов";
+    let ok = false;
+    try { ok = new URL(u).protocol === "https:"; } catch {}
+    if (!ok || u.length > 1000) er.url = "Нужна ссылка вида https://… (до 1000 символов)";
+    if ((items?.length ?? 0) >= MAX_MATERIALS) er.form = `Не более ${MAX_MATERIALS} материалов на событие`;
+    setErrs(er);
+    if (Object.keys(er).length) return;
+    setAdding(true);
+    try {
+      const m = await addMaterial(slug, { kind, title: t, url: u });
+      setItems((prev) => [m, ...(prev ?? [])]);
+      setTitle("");
+      setUrl("");
+    } catch (err) {
+      setErrs({ form: fail(err, "Не удалось добавить материал") });
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  async function remove(m: Material) {
+    if (!window.confirm(`Удалить «${m.title}»?`)) return;
+    setDeleting(m.id);
+    try {
+      await deleteMaterial(slug, m.id);
+      setItems((prev) => (prev ?? []).filter((x) => x.id !== m.id));
+    } catch (err) {
+      setErrs({ form: fail(err, "Не удалось удалить") });
+    } finally {
+      setDeleting(null);
+    }
+  }
+
+  async function downloadCsv() {
+    setCsvBusy(true);
+    setCsvMsg("");
+    try {
+      const rows = await listCards(slug);
+      const origin = window.location.origin;
+      const lines = ["name,role,url", ...rows.map((r) => [r.name, r.role, `${origin}/c/${r.card_code}`].map(csvCell).join(","))];
+      const blob = new Blob(["\uFEFF" + lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `smartmeet-cards-${slug}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      setCsvMsg(rows.length ? `Готово: ${rows.length} ссылок` : "Пока нет участников");
+    } catch (err) {
+      setCsvMsg(fail(err, "Не удалось выгрузить"));
+    } finally {
+      setCsvBusy(false);
+    }
+  }
+
+  const cert = cfg.certificate;
+  const finished = cfg.phase === "finished";
+
+  return (
+    <Card icon={Icons.card} title="Карты и материалы" hint="NFC-карты участников, материалы после события и именной сертификат.">
+      <div>
+        <Sub>Фаза события</Sub>
+        <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-black/20 px-4 py-3.5">
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-medium">Событие завершено — открыть материалы и сертификаты</div>
+            <div className="text-xs text-[#7d8bab]">
+              {finished ? "Сейчас на страницах карт видны материалы и сертификаты." : "Сейчас карта показывает профиль и кнопку «Познакомиться»."} Сохраняется кнопкой «Сохранить».
+            </div>
+          </div>
+          <Switch checked={finished} onChange={(v) => patch({ phase: v ? "finished" : "live" })} label="Событие завершено" />
+        </div>
+      </div>
+
+      <div>
+        <Sub>Сертификат</Sub>
+        <div className="space-y-3 rounded-2xl border border-white/10 bg-black/20 p-4">
+          <div className="flex items-center gap-4">
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-medium">Выдавать именной сертификат</div>
+              <div className="text-xs text-[#7d8bab]">Участник скачивает его в PDF со своей карты.</div>
+            </div>
+            <Switch checked={cert.enabled} onChange={(v) => patch({ certificate: { ...cert, enabled: v } })} label="Выдавать сертификат" />
+          </div>
+          <div className={`grid gap-3 sm:grid-cols-2 ${cert.enabled ? "" : "pointer-events-none opacity-45"}`}>
+            <div>
+              <label htmlFor="cert-title" className="mb-1.5 block text-sm text-[#c3cde2]">Заголовок</label>
+              <input id="cert-title" className={inputCls} maxLength={80} value={cert.title} disabled={!cert.enabled} onChange={(e) => patch({ certificate: { ...cert, title: e.target.value } })} placeholder="Сертификат участника" />
+            </div>
+            <div>
+              <label htmlFor="cert-signer" className="mb-1.5 block text-sm text-[#c3cde2]">Подпись</label>
+              <input id="cert-signer" className={inputCls} maxLength={80} value={cert.signer} disabled={!cert.enabled} onChange={(e) => patch({ certificate: { ...cert, signer: e.target.value } })} placeholder="Оргкомитет" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <Sub>Материалы события{items ? ` · ${items.length}/${MAX_MATERIALS}` : ""}</Sub>
+        <p className="mb-3 text-xs text-[#7d8bab]">Добавьте ссылки на фото, видео и презентации (Google Drive, YouTube, альбом). Изменения применяются сразу, без кнопки «Сохранить».</p>
+
+        <form onSubmit={add} noValidate className="space-y-3 rounded-2xl border border-white/10 bg-black/20 p-4">
+          <div className="grid gap-3 sm:grid-cols-[150px_minmax(0,1fr)]">
+            <div>
+              <label htmlFor="m-kind" className="mb-1.5 block text-sm text-[#c3cde2]">Тип</label>
+              <select id="m-kind" className={inputCls} value={kind} onChange={(e) => setKind(e.target.value as MaterialKind)}>
+                {MATERIAL_KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="m-title" className="mb-1.5 block text-sm text-[#c3cde2]">Название</label>
+              <input id="m-title" className={inputCls} maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Фотоальбом с главной сцены" aria-invalid={!!errs.title} />
+              {errs.title && <p role="alert" className="mt-1.5 text-xs text-[#ff8a96]">{errs.title}</p>}
+            </div>
+          </div>
+          <div>
+            <label htmlFor="m-url" className="mb-1.5 block text-sm text-[#c3cde2]">Ссылка</label>
+            <input id="m-url" type="url" inputMode="url" className={inputCls} maxLength={1000} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://drive.google.com/…" aria-invalid={!!errs.url} />
+            {errs.url && <p role="alert" className="mt-1.5 text-xs text-[#ff8a96]">{errs.url}</p>}
+          </div>
+          {errs.form && <p role="alert" className="text-sm text-[#ff8a96]">{errs.form}</p>}
+          <button type="submit" disabled={adding} className="rounded-xl bg-[#2f8cff] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(47,140,255,0.35)] transition hover:brightness-110 disabled:opacity-50">
+            {adding ? "Добавляем…" : "Добавить материал"}
+          </button>
+        </form>
+
+        <div className="mt-3">
+          {loadErr && (
+            <p role="alert" className="text-sm text-[#ff8a96]">
+              {loadErr} <button type="button" onClick={reload} className="underline">Повторить</button>
+            </p>
+          )}
+          {!loadErr && items === null && <p className="text-sm text-[#7d8bab]">Загружаем…</p>}
+          {items && items.length === 0 && <p className="rounded-2xl border border-dashed border-white/15 px-4 py-5 text-center text-sm text-[#7d8bab]">Материалов пока нет.</p>}
+          {items && items.length > 0 && (
+            <ul className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-black/20">
+              {items.map((m) => (
+                <li key={m.id} className="flex items-center gap-3 px-4 py-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#2f8cff]/15 text-[#7db6ff] ring-1 ring-[#2f8cff]/25"><MaterialIcon kind={m.kind} size={18} /></span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">{m.title}</div>
+                    <div className="truncate text-xs text-[#7d8bab]">{MATERIAL_LABEL[m.kind]} · {m.url}</div>
+                  </div>
+                  <button
+                    type="button" onClick={() => remove(m)} disabled={deleting === m.id} aria-label={`Удалить «${m.title}»`}
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#ff8a96] transition hover:bg-[#ff4d4f]/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7db6ff] disabled:opacity-40"
+                  >
+                    {Icons.trash}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      <div>
+        <Sub>NFC-карты</Sub>
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-black/20 p-4">
+          <div className="min-w-0 flex-1 basis-56">
+            <div className="text-sm font-medium">Ссылки для записи на карты</div>
+            <div className="text-xs text-[#7d8bab]">CSV: name, role, url. Откроется в Excel с кириллицей. Запишите ссылки на метки в приложении NFC Tools.</div>
+          </div>
+          <button type="button" onClick={downloadCsv} disabled={csvBusy} className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold transition hover:border-white/35 hover:bg-white/5 disabled:opacity-50">
+            {Icons.download}{csvBusy ? "Готовим…" : "Скачать ссылки для NFC-карт (CSV)"}
+          </button>
+          {csvMsg && <p role="status" className="basis-full text-xs text-[#9db2dd]">{csvMsg}</p>}
+        </div>
+      </div>
     </Card>
   );
 }

@@ -1,9 +1,35 @@
 import type { Contacts, PublicProfile } from "@/lib/api";
 
+/** Знак SmartMeet «Ток»: два человека и импульс между ними (design/logo). */
+export function LogoMark({ className = "h-[1.15em] w-[1.15em]", spark = "#8ff4ff" }: { className?: string; spark?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true" fill="currentColor">
+      <defs>
+        <linearGradient id="sm-logo-spark" x1="19" x2="45" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="currentColor" stopOpacity=".6" />
+          <stop offset=".5" stopColor={spark} />
+          <stop offset="1" stopColor="currentColor" stopOpacity=".6" />
+        </linearGradient>
+      </defs>
+      <circle cx="11" cy="27" r="6.6" />
+      <circle cx="53" cy="27" r="6.6" />
+      <path d="M0 52a11 15 0 0 1 22 0z" />
+      <path d="M42 52a11 15 0 0 1 22 0z" />
+      <path
+        d="M19.5 27H26.2L27.5 24.6L29 31.5L30.6 19.5L32.3 34.5L34 21.3L35.5 29.8L36.9 25.6L37.9 27H44.5"
+        fill="none" stroke="url(#sm-logo-spark)" strokeWidth="2.4" strokeLinecap="round" strokeMiterlimit="10"
+      />
+    </svg>
+  );
+}
+
 export function Logo({ size = "text-3xl" }: { size?: string }) {
   return (
-    <span className={`font-display font-bold tracking-tight ${size}`}>
-      Smart<span className="glow-text">Meet</span>
+    <span className={`inline-flex items-center gap-[0.3em] font-display font-bold tracking-tight ${size}`}>
+      <LogoMark />
+      <span>
+        Smart<span className="glow-text">Meet</span>
+      </span>
     </span>
   );
 }

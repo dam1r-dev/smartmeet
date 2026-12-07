@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { useId, useRef } from "react";
@@ -112,15 +112,23 @@ function GlassCard({ rec, viewer, fields, ...a }: CardProps) {
             <div className="name">{p.name}</div>
             <div className="role">{p.role}</div>
           </div>
-          <div className="ring" role="img" aria-label={`Совпадение ${pct(rec.score)}%`}>
+          <div className="score-ring" role="img" aria-label={`Совпадение ${pct(rec.score)}%`}>
             <svg width="64" height="64" aria-hidden="true" overflow="visible">
               <circle cx="32" cy="32" r="27" stroke="rgba(255,255,255,.1)" strokeWidth="6" fill="none" />
               <circle
                 className="val" cx="32" cy="32" r="27" stroke={`url(#${gid})`} strokeWidth="6" fill="none" strokeLinecap="round"
                 strokeDasharray={C} strokeDashoffset={C * (1 - Math.max(0, Math.min(1, rec.score)))}
-                style={{ filter: "drop-shadow(0 0 6px var(--a2))" }}
+                filter={`url(#${gid}-glow)`}
               />
               <defs>
+                {/* свечение средствами SVG: CSS drop-shadow в Chromium рисует видимый квадрат слоя */}
+                <filter id={`${gid}-glow`} x="-50%" y="-50%" width="200%" height="200%">
+                  <feGaussianBlur stdDeviation="3" result="b" />
+                  <feMerge>
+                    <feMergeNode in="b" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
                 <linearGradient id={gid}>
                   <stop offset="0" stopColor="var(--a)" />
                   <stop offset="1" stopColor="var(--a2)" />

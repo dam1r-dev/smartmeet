@@ -1,0 +1,93 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1400">
+<title>SmartMeet — логотип «Импульс», доработка</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Rubik:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1400px; background: #070d1c; color: #e8eefb; font-family: Inter, system-ui, sans-serif; padding: 48px 56px 56px; }
+  h1 { font: 700 30px Rubik, sans-serif; }
+  .sub { color: #8d9ab8; margin-top: 6px; font-size: 15px; }
+  .c { background: #0c1630; border: 1px solid #1c2a4d; border-radius: 24px; padding: 26px 28px; margin-top: 26px; display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: center; }
+  .c h2 { font: 700 21px Rubik, sans-serif; } .c h2 span { color: #6fb2ff; margin-right: 8px; }
+  .c p { color: #9aa8c6; font-size: 14px; margin-top: 6px; line-height: 1.45; }
+  .row { display: flex; align-items: center; gap: 22px; }
+  .icon { width: 150px; height: 150px; border-radius: 36px; display: grid; place-items: center; flex: none;
+    background: linear-gradient(145deg, #3b95ff 0%, #2459e0 100%); box-shadow: 0 14px 40px rgba(47,140,255,.35), inset 0 1px 0 rgba(255,255,255,.35); }
+  .icon.dark { background: linear-gradient(145deg, #121c36, #0a1226); box-shadow: 0 0 0 1px #24345e, 0 14px 40px rgba(0,0,0,.4); }
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+  .lock { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 16px; }
+  .lock.on-dark { background: #050a16; }
+  .lock.on-light { background: #f4f7fd; color: #0a1630; --spark: #0b8fd6; }
+  .word { font: 800 30px Rubik, sans-serif; letter-spacing: -.02em; }
+  .word em { font-style: normal; color: #2f8cff; }
+  .tiny { display: flex; gap: 12px; align-items: center; }
+  .tiny div { display: grid; place-items: center; background: linear-gradient(145deg, #3b95ff, #2459e0); }
+  .tiny-l { color: #8d9ab8; font-size: 13px; margin-right: 4px; }
+  svg { --spark: #8ff4ff; } .lock.on-light svg { --spark: #0a84d0; }
+</style>
+</head>
+<body>
+<h1>«Импульс» — доработка</h1>
+<p class="sub">Головы ниже, почти на туловище. Между ними тонкая резкая линия с несколькими пиками, как кардиограмма. Для мелких размеров (32 и 20 px) линия автоматически толще, иначе она пропадает.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- общие фигуры: головы на уровне y=27, тела-полудиски -->
+    <g id="people">
+      <circle cx="11" cy="27" r="6.6" fill="currentColor"/>
+      <circle cx="53" cy="27" r="6.6" fill="currentColor"/>
+      <path d="M0 52a11 15 0 0 1 22 0z" fill="currentColor"/>
+      <path d="M42 52a11 15 0 0 1 22 0z" fill="currentColor"/>
+    </g>
+    <!-- линия-кардиограмма: ровно, затем серия резких пиков в центре, затем ровно -->
+    <path id="ecg" d="M18.5 27H23.5L25.2 23.5L27.4 33.5L29.6 16L32 38L34.4 18.5L36.6 31L38.6 25L40 27H45.5"/>
+    <filter id="glow" x="-30%" y="-60%" width="160%" height="220%">
+      <feGaussianBlur stdDeviation="1.2" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="grad" x1="18" x2="46" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".55"/>
+      <stop offset=".5" stop-color="var(--spark)"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".55"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div id="list"></div>
+
+<script>
+  // w — толщина линии, small — толщина для мелких размеров
+  const V = [
+    ["1", "Кардиограмма", "Чистая версия: тонкая резкая линия, пики собраны в центре между людьми. Самая строгая и читаемая.",
+      (w) => `<use href="#people"/><use href="#ecg" fill="none" stroke="var(--spark)" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="10"/>`],
+    ["2", "Нейрон", "Та же линия, но на концах у голов — синапсы-точки, а на главном пике — вспышка. Читается как «нейронная связь возникла».",
+      (w) => `<use href="#people"/><use href="#ecg" fill="none" stroke="var(--spark)" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="10"/>
+              <circle cx="18.5" cy="27" r="${w * 0.9 + .6}" fill="var(--spark)"/><circle cx="45.5" cy="27" r="${w * 0.9 + .6}" fill="var(--spark)"/>
+              <circle cx="29.6" cy="16" r="${w * 0.8 + .5}" fill="#fff"/>`],
+    ["3", "Ток", "Линия светится и переходит из белого в голубой к центру — как разряд, который бежит от одного человека к другому. Самая «живая».",
+      (w) => `<use href="#people"/><use href="#ecg" fill="none" stroke="url(#grad)" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="10" filter="url(#glow)"/>`],
+  ];
+  const mark = (body, s, w, color = "#fff") => `<svg width="${s}" height="${s}" viewBox="0 0 64 64" style="color:${color}">${body(w)}</svg>`;
+  document.getElementById("list").innerHTML = V.map(([id, name, desc, body]) => `
+    <div class="c">
+      <div><h2><span>${id}</span>${name}</h2><p>${desc}</p></div>
+      <div class="row">
+        <div class="icon">${mark(body, 104, 1.5)}</div>
+        <div class="icon dark">${mark(body, 104, 1.5)}</div>
+        <div class="stack">
+          <div class="lock on-dark">${mark(body, 44, 2)}<span class="word">Smart<em>Meet</em></span></div>
+          <div class="lock on-light">${mark(body, 44, 2, "#0a1630")}<span class="word">Smart<em>Meet</em></span></div>
+        </div>
+        <div class="tiny"><span class="tiny-l">48 / 32 / 20 px</span>
+          <div style="width:48px;height:48px;border-radius:12px">${mark(body, 34, 2.2)}</div>
+          <div style="width:32px;height:32px;border-radius:8px">${mark(body, 24, 3)}</div>
+          <div style="width:20px;height:20px;border-radius:5px">${mark(body, 16, 3.6)}</div>
+        </div>
+      </div>
+    </div>`).join("");
+</script>
+</body>
+</html>

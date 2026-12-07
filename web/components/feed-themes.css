@@ -1,4 +1,4 @@
-/* Три темы ленты участника. Все акценты выводятся из --accent (задаётся организатором). */
+﻿/* Три темы ленты участника. Все акценты выводятся из --accent (задаётся организатором). */
 @property --sm-ang {
   syntax: "<angle>";
   inherits: false;
@@ -65,10 +65,10 @@
 .sm-a .name { font: 600 20px var(--font-rubik), system-ui, sans-serif; }
 .sm-a .role { color: #a9b6d3; font-size: 13px; }
 .sm-a .who { min-width: 0; }
-.sm-a .ring { margin-left: auto; width: 64px; height: 64px; position: relative; flex: none; }
-.sm-a .ring svg { transform: rotate(-90deg); }
-.sm-a .ring circle.val { animation: sm-ring 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; transition: stroke-dashoffset 0.7s; }
-.sm-a .ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 17px var(--font-rubik), system-ui, sans-serif; }
+.sm-a .score-ring { margin-left: auto; width: 64px; height: 64px; position: relative; flex: none; }
+.sm-a .score-ring svg { transform: rotate(-90deg); }
+.sm-a .score-ring circle.val { animation: sm-ring 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; transition: stroke-dashoffset 0.7s; }
+.sm-a .score-ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 17px var(--font-rubik), system-ui, sans-serif; }
 .sm-a .bars { margin: 16px 0 14px; display: grid; gap: 8px; }
 .sm-a .bar { display: grid; grid-template-columns: 112px 1fr 30px; align-items: center; gap: 8px; font-size: 12px; color: #b8c4de; }
 .sm-a .bar i { height: 6px; border-radius: 6px; background: rgba(255,255,255,0.08); position: relative; overflow: hidden; }

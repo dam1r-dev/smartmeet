@@ -2,11 +2,18 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { addToCollection } from "@/lib/collection";
 import { ApiError, GOAL_LABELS, getEvent, getToken, joinEvent, setToken, type EventInfo, type Goal } from "@/lib/api";
 import { Chip, ErrorBox, Logo, Spinner } from "@/components/ui";
 import { ThemeScope } from "@/components/ThemeScope";
 
 const MAX_TAGS = 10;
+
+/** Код карты из ?card=… (только безопасные символы), иначе null. */
+function cardParam(): string | null {
+  const c = new URLSearchParams(window.location.search).get("card");
+  return c && /^[A-Za-z0-9]{4,16}$/.test(c) ? c : null;
+}
 
 export default function EventPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -50,7 +57,8 @@ export default function EventPage() {
 
   useEffect(() => {
     if (getToken(slug)) {
-      router.replace(`/e/${slug}/feed`);
+      const card = cardParam();
+      router.replace(card ? `/c/${card}` : `/e/${slug}/feed`);
       return;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -106,7 +114,9 @@ export default function EventPage() {
       }
       const res = await joinEvent(slug, { name: n, role: r, offer: o, seek: s, interests, goal: goal && event?.config.goals.includes(goal) ? goal : (event?.config.goals[0] ?? "networking"), answers: cleanAnswers, contacts });
       setToken(slug, res.token);
-      router.push(`/e/${slug}/feed`);
+      if (res.card_code) addToCollection({ code: res.card_code, slug, eventName: event?.name ?? slug });
+      const card = cardParam();
+      router.push(card ? `/c/${card}` : `/e/${slug}/feed`);
     } catch (err) {
       setFormError(err instanceof ApiError && err.status === 422 ? "Проверьте заполнение полей" : err instanceof Error ? err.message : "Ошибка");
       setSubmitting(false);

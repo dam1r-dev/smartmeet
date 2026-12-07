@@ -9,7 +9,7 @@ from sqlalchemy import delete, select  # noqa: E402
 
 from app.db import SessionLocal, init_db  # noqa: E402
 from app.deps import hash_token, new_token  # noqa: E402
-from app.models import Event, Participant  # noqa: E402
+from app.models import Event, Material, Participant  # noqa: E402
 from app.schemas import EventConfig, normalize_config  # noqa: E402
 from app.service import compute_vectors  # noqa: E402
 
@@ -50,6 +50,14 @@ PEOPLE = [
 
 TRACKS = ["AI", "FinTech", "EdTech", "Open"]
 
+# демо-заглушки: ссылки не настоящие
+MATERIALS = [
+    ("photo", "Фотоальбом хакатона", "https://photos.google.com/share/demo-hackathon-album"),
+    ("video", "Запись открытия и питчей", "https://youtube.com/watch?v=demo-hackathon"),
+    ("slides", "Презентации спикеров", "https://docs.google.com/presentation/d/demo-hackathon-slides"),
+    ("link", "Результаты и рейтинг команд", "https://example.com/hackathon/results"),
+]
+
 
 def _track(interests: list[str]) -> str:
     for t in ("AI", "FinTech", "EdTech"):
@@ -69,6 +77,7 @@ def main():
         admin_token = os.environ.get("DEMO_ADMIN_TOKEN", "demo-admin")
         cfg = normalize_config(EventConfig(
             tagline="AI Hackathon Almaty · 14 декабря", scenario="hackathon",
+            card_design={"material": "holo", "base": "#0d1b3a", "title": "AI Hackathon", "subtitle": "Almaty · 14.12"},
             fields=[{"id": "track", "label": "Трек", "type": "select", "options": TRACKS, "required": False}],
         ))
         ev = Event(slug="demo", name="SmartMeet Demo", config=cfg.model_dump(), admin_token_hash=hash_token(admin_token))
@@ -81,8 +90,13 @@ def main():
                 goal=goal, answers={"track": _track(interests)}, contacts={"telegram": f"@demo_user_{n}"},
                 token_hash=hash_token(new_token()), offer_vec=o, seek_vec=s, interest_vec=i,
             ))
+        for kind, title, url in MATERIALS:
+            db.add(Material(event_id=ev.id, kind=kind, title=title, url=url))
         db.commit()
-    print(f"Создано событие demo, участников: {len(PEOPLE)}")
+        first = db.scalar(select(Participant).where(Participant.event_id == ev.id, Participant.name == "Алия"))
+        sample = first.card_code
+    print(f"Создано событие demo, участников: {len(PEOPLE)}, материалов: {len(MATERIALS)}")
+    print(f"Пример карты (Алия): /c/{sample}")
     print(f"Токен организатора (X-Admin-Token): {admin_token}")
 
 

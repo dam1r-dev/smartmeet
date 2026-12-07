@@ -1,5 +1,5 @@
 // Конфиг события: значения по умолчанию, пресеты, валидация (зеркалит docs/ORGANIZER.md)
-import type { EventConfig, FormField, Goal, Modules, Scenario, Theme, Weights } from "./api";
+import type { CardDesign, CardFont, CardLayout, CardMaterial, EventConfig, FormField, Goal, Modules, Scenario, Theme, Weights } from "./api";
 
 export const ALL_GOALS: Goal[] = ["team", "job", "hire", "cofounder", "mentor", "mentee", "partners", "networking"];
 
@@ -41,7 +41,72 @@ export const PRESETS: Record<PresetScenario, { title: string; hint: string; weig
 
 export const DEFAULT_MODULES: Modules = { badge: true, materials: true, telegram: false, sponsor_report: false, github: false };
 
+export const DEFAULT_CERTIFICATE = { enabled: true, title: "Сертификат участника", signer: "Оргкомитет" };
+
+export const CARD_MATERIALS: CardMaterial[] = ["metal", "matte", "glossy", "holo", "glass", "carbon"];
+export const CARD_FONTS: CardFont[] = ["unbounded", "rubik", "inter", "mono", "serif"];
+export const CARD_LAYOUTS: CardLayout[] = ["classic", "centered", "minimal"];
+export const CARD_MATERIAL_LABEL: Record<CardMaterial, string> = {
+  metal: "Металл", matte: "Матовая", glossy: "Глянец", holo: "Голограмма", glass: "Стекло", carbon: "Карбон",
+};
+export const CARD_MATERIAL_SWATCH: Record<CardMaterial, string> = {
+  metal: "linear-gradient(135deg,#e9edf5,#7f8aa0 45%,#d5dbe8 60%,#5b6579)",
+  matte: "linear-gradient(135deg,#3a4764,#222c44)",
+  glossy: "linear-gradient(135deg,#7fb2ff,#1b2f66 55%,#a9d0ff)",
+  holo: "conic-gradient(from 200deg,#ff7ad9,#7a8cff,#4df0ff,#9dff8a,#ffe46b,#ff7ad9)",
+  glass: "linear-gradient(135deg,rgba(255,255,255,.75),rgba(180,220,255,.25) 60%,rgba(255,255,255,.6))",
+  carbon: "repeating-linear-gradient(45deg,#15161a 0 3px,#2c2e35 3px 6px)",
+};
+export const CARD_FONT_LABEL: Record<CardFont, string> = {
+  unbounded: "Unbounded", rubik: "Rubik", inter: "Inter", mono: "JetBrains Mono", serif: "Playfair",
+};
+export const CARD_LAYOUT_LABEL: Record<CardLayout, string> = { classic: "Классика", centered: "По центру", minimal: "Минимал" };
+export const CARD_IMAGE_MAX = 600000;
+
+export const DEFAULT_CARD_DESIGN: CardDesign = {
+  material: "metal",
+  base: "#1b2a45",
+  text_color: "#ffffff",
+  image: null,
+  image_opacity: 1,
+  title: null,
+  subtitle: null,
+  font: "unbounded",
+  layout: "classic",
+};
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+export function cardDesignWithDefaults(c?: Partial<CardDesign> | null): CardDesign {
+  const d = DEFAULT_CARD_DESIGN;
+  const op = typeof c?.image_opacity === "number" && c.image_opacity >= 0 && c.image_opacity <= 1 ? c.image_opacity : d.image_opacity;
+  return {
+    material: c?.material && CARD_MATERIALS.includes(c.material) ? c.material : d.material,
+    base: c?.base && HEX.test(c.base) ? c.base : d.base,
+    text_color: c?.text_color && HEX.test(c.text_color) ? c.text_color : d.text_color,
+    image: c?.image ?? null,
+    image_opacity: op,
+    title: c?.title ?? null,
+    subtitle: c?.subtitle ?? null,
+    font: c?.font && CARD_FONTS.includes(c.font) ? c.font : d.font,
+    layout: c?.layout && CARD_LAYOUTS.includes(c.layout) ? c.layout : d.layout,
+  };
+}
+
+export function validateCardDesign(c: CardDesign): string[] {
+  const errs: string[] = [];
+  if (!HEX.test(c.base)) errs.push("Карта: цвет тела в формате #RRGGBB");
+  if (!HEX.test(c.text_color)) errs.push("Карта: цвет текста в формате #RRGGBB");
+  if (c.image && (!/^data:image\/(png|jpeg|webp);base64,/.test(c.image) || c.image.length > CARD_IMAGE_MAX)) errs.push("Карта: фото слишком тяжёлое или неподдерживаемого формата");
+  if (c.title !== null && (c.title.length < 1 || c.title.length > 40)) errs.push("Карта: заголовок от 1 до 40 символов");
+  if (c.subtitle && c.subtitle.length > 60) errs.push("Карта: подзаголовок не более 60 символов");
+  return errs;
+}
+
 export const DEFAULT_CONFIG: EventConfig = {
+  card_design: { ...DEFAULT_CARD_DESIGN },
+  phase: "live",
+  certificate: { ...DEFAULT_CERTIFICATE },
   theme: "minimal",
   accent: "#2f8cff",
   logo: null,
@@ -59,6 +124,13 @@ export const THEMES: Theme[] = ["glass", "minimal", "badge"];
 export function withDefaults(c?: Partial<EventConfig> | null): EventConfig {
   const d = DEFAULT_CONFIG;
   return {
+    card_design: cardDesignWithDefaults(c?.card_design),
+    phase: c?.phase === "finished" ? "finished" : "live",
+    certificate: {
+      enabled: c?.certificate?.enabled ?? DEFAULT_CERTIFICATE.enabled,
+      title: c?.certificate?.title ?? DEFAULT_CERTIFICATE.title,
+      signer: c?.certificate?.signer ?? DEFAULT_CERTIFICATE.signer,
+    },
     theme: c?.theme && THEMES.includes(c.theme) ? c.theme : d.theme,
     accent: c?.accent && /^#[0-9a-fA-F]{6}$/.test(c.accent) ? c.accent : d.accent,
     logo: c?.logo ?? null,
@@ -94,6 +166,10 @@ export function validateConfig(c: EventConfig): string[] {
   if (c.tagline && c.tagline.length > 140) errs.push("Подпись: не более 140 символов");
   if (c.goals.length < 1) errs.push("Выберите хотя бы одну цель участников");
   if (c.scenario === "custom" && weightSum(c.weights) <= 0) errs.push("Хотя бы один вес должен быть больше нуля");
+  errs.push(...validateCardDesign(c.card_design));
+  const ct = c.certificate.title.trim();
+  if (ct.length < 1 || ct.length > 80) errs.push("Сертификат: заголовок от 1 до 80 символов");
+  if (c.certificate.signer.trim().length > 80) errs.push("Сертификат: подпись не более 80 символов");
   if (c.fields.length > 8) errs.push("В анкете может быть не более 8 вопросов");
   const ids = new Set<string>();
   c.fields.forEach((f, i) => {
@@ -170,6 +246,42 @@ export async function resizeImageToDataUrl(file: File): Promise<string> {
         if (data.startsWith(`data:${type}`) && data.length <= 300000) return data;
       }
       max = Math.round(max * 0.7);
+    }
+    throw new Error("Изображение слишком тяжёлое, выберите другое");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Фото для лицевой стороны карты: ≤1024px, JPEG ~0.85, укладываемся в лимит сервера. */
+export async function resizeCardImage(file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) throw new Error("Нужен файл-изображение (PNG, JPG или WebP)");
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Не удалось прочитать изображение"));
+      el.src = url;
+    });
+    const w0 = img.naturalWidth || 1024;
+    const h0 = img.naturalHeight || 1024;
+    let max = 1024;
+    let q = 0.85;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const k = Math.min(1, max / Math.max(w0, h0));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(w0 * k));
+      canvas.height = Math.max(1, Math.round(h0 * k));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Браузер не поддерживает обработку изображений");
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const data = canvas.toDataURL("image/jpeg", q);
+      if (data.length <= CARD_IMAGE_MAX - 2000) return data;
+      max = Math.round(max * 0.8);
+      q = Math.max(0.6, q - 0.05);
     }
     throw new Error("Изображение слишком тяжёлое, выберите другое");
   } finally {

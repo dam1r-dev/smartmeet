@@ -49,7 +49,7 @@ def client(test_engine):
 
     app.dependency_overrides[dbmod.get_session] = override
     with test_engine.begin() as c:
-        c.execute(text("TRUNCATE likes, participants, events CASCADE"))
+        c.execute(text("TRUNCATE likes, materials, participants, events CASCADE"))
     from app.deps import current_participant  # noqa: F401
 
     # lifespan вызывает init_db на боевом engine; в тестах не нужен

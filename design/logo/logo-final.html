@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1400">
+<title>SmartMeet — логотип «Ток»</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Rubik:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1400px; background: #070d1c; color: #e8eefb; font-family: Inter, system-ui, sans-serif; padding: 48px 56px 56px; }
+  h1 { font: 700 30px Rubik, sans-serif; }
+  .sub { color: #8d9ab8; margin-top: 6px; font-size: 15px; }
+  .row { display: flex; align-items: center; gap: 28px; margin-top: 34px; }
+  .icon { width: 220px; height: 220px; border-radius: 52px; display: grid; place-items: center; flex: none;
+    background: linear-gradient(145deg, #3b95ff 0%, #2459e0 100%); box-shadow: 0 18px 50px rgba(47,140,255,.35), inset 0 1px 0 rgba(255,255,255,.35); }
+  .icon.dark { background: linear-gradient(145deg, #121c36, #0a1226); box-shadow: 0 0 0 1px #24345e, 0 18px 50px rgba(0,0,0,.4); }
+  .stack { display: flex; flex-direction: column; gap: 16px; }
+  .lock { display: flex; align-items: center; gap: 14px; padding: 18px 24px; border-radius: 18px; }
+  .lock.on-dark { background: #050a16; }
+  .lock.on-light { background: #f4f7fd; color: #0a1630; }
+  .word { font: 800 40px Rubik, sans-serif; letter-spacing: -.02em; }
+  .word em { font-style: normal; color: #2f8cff; }
+  .tiny { display: flex; gap: 16px; align-items: center; margin-top: 30px; }
+  .tiny div { display: grid; place-items: center; background: linear-gradient(145deg, #3b95ff, #2459e0); }
+  .tiny span { color: #8d9ab8; font-size: 14px; margin-right: 6px; }
+</style>
+</head>
+<body>
+<h1>SmartMeet — логотип «Ток»</h1>
+<p class="sub">Два человека, между ними короткий разряд-импульс: светится и переходит из белого в голубой к центру.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="mark" viewBox="0 0 64 64">
+      <circle cx="11" cy="27" r="6.6" fill="currentColor"/>
+      <circle cx="53" cy="27" r="6.6" fill="currentColor"/>
+      <path d="M0 52a11 15 0 0 1 22 0z" fill="currentColor"/>
+      <path d="M42 52a11 15 0 0 1 22 0z" fill="currentColor"/>
+    </symbol>
+    <path id="spark" d="M19.5 27H26.2L27.5 24.6L29 31.5L30.6 19.5L32.3 34.5L34 21.3L35.5 29.8L36.9 25.6L37.9 27H44.5"/>
+    <filter id="glow" x="-30%" y="-80%" width="160%" height="260%">
+      <feGaussianBlur stdDeviation="1" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+</svg>
+
+<div class="row" id="big"></div>
+<div class="tiny" id="tiny"><span>Мелкие размеры 64 / 48 / 32 / 20 px:</span></div>
+
+<script>
+  let n = 0;
+  const mark = (s, w, color = "#fff", spark = "#8ff4ff") => {
+    const id = "g" + (n++);
+    return `<svg width="${s}" height="${s}" viewBox="0 0 64 64" style="color:${color}">
+      <defs><linearGradient id="${id}" x1="19" x2="45" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="${color}" stop-opacity=".6"/><stop offset=".5" stop-color="${spark}"/><stop offset="1" stop-color="${color}" stop-opacity=".6"/></linearGradient></defs>
+      <use href="#mark"/>
+      <use href="#spark" fill="none" stroke="url(#${id})" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="10" filter="url(#glow)"/>
+    </svg>`;
+  };
+  document.getElementById("big").innerHTML = `
+    <div class="icon">${mark(150, 1.5)}</div>
+    <div class="icon dark">${mark(150, 1.5)}</div>
+    <div class="stack">
+      <div class="lock on-dark">${mark(60, 2)}<span class="word">Smart<em>Meet</em></span></div>
+      <div class="lock on-light">${mark(60, 2, "#0a1630", "#0a84d0")}<span class="word">Smart<em>Meet</em></span></div>
+    </div>`;
+  document.getElementById("tiny").innerHTML += [[64, 46, 2, 16], [48, 34, 2.4, 12], [32, 24, 3, 8], [20, 16, 3.6, 5]]
+    .map(([box, s, w, r]) => `<div style="width:${box}px;height:${box}px;border-radius:${r}px">${mark(s, w)}</div>`).join("");
+</script>
+</body>
+</html>

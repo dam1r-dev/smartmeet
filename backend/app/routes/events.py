@@ -1,5 +1,6 @@
 import re
 import secrets
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
@@ -8,9 +9,11 @@ from sqlalchemy.orm import Session
 
 from ..db import get_session
 from ..deps import admin_event, hash_token, new_token
-from ..models import Event, Like, Participant
-from ..schemas import (AdminOut, AdminParticipant, AdminStats, EventConfig, EventCreate, EventCreated, EventOut,
-                       EventUpdate, JoinOut, ParticipantCreate, PreviewIn, PreviewOut, normalize_config)
+from ..cardcode import random_code
+from ..models import Event, Like, Material, Participant
+from ..schemas import (AdminOut, AdminParticipant, AdminStats, CardLink, EventConfig, EventCreate, EventCreated,
+                       EventOut, EventUpdate, JoinOut, MaterialIn, MaterialOut, ParticipantCreate, PreviewIn,
+                       PreviewOut, normalize_config)
 from ..service import (compute_vectors, contacts_of, event_config, event_out, public,
                        recommendations_for)
 
@@ -80,15 +83,55 @@ def join(slug: str, body: ParticipantCreate, db: Session = Depends(get_session))
     _validate_answers(event_config(e), body)
     o, s, i = compute_vectors(body.offer, body.seek, body.interests, body.role)
     token = new_token()
+    code = random_code()
+    while db.scalar(select(Participant.id).where(Participant.card_code == code)):
+        code = random_code()
     p = Participant(
         event_id=e.id, name=body.name.strip(), role=body.role.strip(), offer=body.offer.strip(),
         seek=body.seek.strip(), interests=body.interests, goal=body.goal,
         contacts={k: v for k, v in body.contacts.model_dump().items() if v},
-        answers=body.answers, token_hash=hash_token(token), offer_vec=o, seek_vec=s, interest_vec=i,
+        answers=body.answers, token_hash=hash_token(token), card_code=code,
+        offer_vec=o, seek_vec=s, interest_vec=i,
     )
     db.add(p)
     db.commit()
-    return JoinOut(participant=public(p), contacts=contacts_of(p), token=token)
+    return JoinOut(participant=public(p), contacts=contacts_of(p), token=token, card_code=p.card_code)
+
+
+MAX_MATERIALS = 50
+
+
+@router.get("/events/{slug}/materials", response_model=list[MaterialOut])
+def list_materials(e: Event = Depends(admin_event), db: Session = Depends(get_session)):
+    return db.scalars(select(Material).where(Material.event_id == e.id)
+                      .order_by(Material.created_at.desc(), Material.id)).all()
+
+
+@router.post("/events/{slug}/materials", response_model=MaterialOut, status_code=201)
+def add_material(body: MaterialIn, e: Event = Depends(admin_event), db: Session = Depends(get_session)):
+    n = db.scalar(select(func.count()).select_from(Material).where(Material.event_id == e.id)) or 0
+    if n >= MAX_MATERIALS:
+        raise HTTPException(422, f"too many materials (max {MAX_MATERIALS})")
+    m = Material(event_id=e.id, kind=body.kind, title=body.title, url=body.url)
+    db.add(m)
+    db.commit()
+    return m
+
+
+@router.delete("/events/{slug}/materials/{material_id}", status_code=204)
+def delete_material(material_id: uuid.UUID, e: Event = Depends(admin_event), db: Session = Depends(get_session)):
+    m = db.get(Material, material_id)
+    if m is None or m.event_id != e.id:
+        raise HTTPException(404, "material not found")
+    db.delete(m)
+    db.commit()
+
+
+@router.get("/events/{slug}/cards", response_model=list[CardLink])
+def list_cards(e: Event = Depends(admin_event), db: Session = Depends(get_session)):
+    people = db.scalars(select(Participant).where(Participant.event_id == e.id)
+                        .order_by(Participant.created_at, Participant.id))
+    return [CardLink(participant_id=p.id, name=p.name, role=p.role, card_code=p.card_code) for p in people]
 
 
 @router.get("/events/{slug}/admin", response_model=AdminOut)

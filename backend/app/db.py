@@ -29,6 +29,21 @@ def init_db(eng=None):
         conn.execute(text("ALTER TABLE events ADD COLUMN IF NOT EXISTS admin_token_hash VARCHAR(64)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_events_admin_token_hash ON events (admin_token_hash)"))
         conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS answers JSON NOT NULL DEFAULT '{}'"))
+        conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS card_code VARCHAR(12)"))
+    # коды карт для участников, зарегистрированных до появления карт
+    from .cardcode import random_code
+
+    with eng.begin() as conn:
+        ids = [r[0] for r in conn.execute(text("SELECT id FROM participants WHERE card_code IS NULL"))]
+        if ids:
+            used = {r[0] for r in conn.execute(text("SELECT card_code FROM participants WHERE card_code IS NOT NULL"))}
+            for pid in ids:
+                code = random_code()
+                while code in used:
+                    code = random_code()
+                used.add(code)
+                conn.execute(text("UPDATE participants SET card_code = :c WHERE id = :i"), {"c": code, "i": pid})
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_participants_card_code ON participants (card_code)"))
 
 
 def get_session():

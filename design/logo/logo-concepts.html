@@ -1,0 +1,104 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1400">
+<title>SmartMeet — логотип, концепты</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Rubik:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1400px; background: #070d1c; color: #e8eefb; font-family: Inter, system-ui, sans-serif; padding: 48px 56px 56px; }
+  h1 { font: 700 30px Rubik, sans-serif; }
+  .sub { color: #8d9ab8; margin-top: 6px; font-size: 15px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px; margin-top: 34px; }
+  .c { background: #0c1630; border: 1px solid #1c2a4d; border-radius: 24px; padding: 26px 28px; }
+  .c h2 { font: 700 20px Rubik, sans-serif; } .c h2 span { color: #6fb2ff; margin-right: 8px; }
+  .c p { color: #9aa8c6; font-size: 14px; margin-top: 4px; line-height: 1.45; }
+  .row { display: flex; align-items: center; gap: 26px; margin-top: 22px; }
+  .icon { width: 132px; height: 132px; border-radius: 32px; display: grid; place-items: center; flex: none;
+    background: linear-gradient(145deg, #3b95ff 0%, #2459e0 100%); box-shadow: 0 14px 40px rgba(47,140,255,.35), inset 0 1px 0 rgba(255,255,255,.35); }
+  .icon.dark { background: linear-gradient(145deg, #121c36, #0a1226); box-shadow: 0 0 0 1px #24345e, 0 14px 40px rgba(0,0,0,.4); }
+  .lock { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-radius: 16px; }
+  .lock.on-dark { background: #050a16; }
+  .lock.on-light { background: #f4f7fd; color: #0a1630; }
+  .word { font: 800 30px Rubik, sans-serif; letter-spacing: -.02em; }
+  .word em { font-style: normal; color: #2f8cff; }
+  .tiny { display: flex; gap: 12px; align-items: center; margin-left: auto; }
+  .tiny div { border-radius: 8px; display: grid; place-items: center; background: linear-gradient(145deg, #3b95ff, #2459e0); }
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+</style>
+</head>
+<body>
+<h1>SmartMeet — логотип: два человека и ток между ними</h1>
+<p class="sub">4 концепта. В каждом: иконка приложения (на синем и тёмном), логотип с названием на тёмном и светлом фоне, проверка мелкого размера 48 / 32 / 20 px.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- A. Разряд: две фигуры, между головами молния -->
+    <symbol id="A" viewBox="0 0 64 64">
+      <circle cx="15" cy="21" r="7" fill="currentColor"/>
+      <circle cx="49" cy="21" r="7" fill="currentColor"/>
+      <path d="M3 56a12 15 0 0 1 24 0z" fill="currentColor"/>
+      <path d="M37 56a12 15 0 0 1 24 0z" fill="currentColor"/>
+      <path d="M24 21h5l-3 7 9-9h-5l3-7z" fill="#7ff0ff" stroke="#7ff0ff" stroke-width="1.6" stroke-linejoin="round" transform="translate(2.5 0)"/>
+    </symbol>
+    <!-- B. Импульс: головы-узлы, между ними линия пульса -->
+    <symbol id="B" viewBox="0 0 64 64">
+      <circle cx="12" cy="24" r="7" fill="currentColor"/>
+      <circle cx="52" cy="24" r="7" fill="currentColor"/>
+      <path d="M1 57a11 14 0 0 1 22 0z" fill="currentColor"/>
+      <path d="M41 57a11 14 0 0 1 22 0z" fill="currentColor"/>
+      <path d="M20 24h6l3-8 6 16 3-8h6" fill="none" stroke="#7ff0ff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <!-- C. Искра: два профиля-полукруга смотрят друг на друга, в центре вспышка -->
+    <symbol id="C" viewBox="0 0 64 64">
+      <path d="M27 12a20 20 0 0 0 0 40" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+      <path d="M37 12a20 20 0 0 1 0 40" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+      <path d="M32 20l2.6 9.4L44 32l-9.4 2.6L32 44l-2.6-9.4L20 32l9.4-2.6z" fill="#7ff0ff"/>
+    </symbol>
+    <!-- D. Связь: две фигуры, руки-провода сходятся в точке-контакте -->
+    <symbol id="D" viewBox="0 0 64 64">
+      <circle cx="14" cy="17" r="7" fill="currentColor"/>
+      <circle cx="50" cy="17" r="7" fill="currentColor"/>
+      <path d="M14 29v24M50 29v24" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+      <path d="M14 36c6 0 9 6 12 6M50 36c-6 0-9 6-12 6" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>
+      <circle cx="32" cy="42" r="4.6" fill="#7ff0ff"/>
+      <circle cx="32" cy="42" r="9" fill="none" stroke="#7ff0ff" stroke-opacity=".45" stroke-width="2"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="grid" id="grid"></div>
+
+<script>
+  const C = [
+    ["A", "Разряд", "Две фигуры, между головами — молния. Самое прямое прочтение «между людьми проскочила искра». Сильный и узнаваемый знак."],
+    ["B", "Импульс", "Головы-узлы, между ними линия пульса, как на кардиограмме. Говорит «живая связь, сигнал», мягче молнии, чуть более «техно»."],
+    ["C", "Искра", "Два силуэта-полукруга смотрят друг на друга, в центре вспышка. Самый минималистичный: отлично держится в 20 px, похож на букву-монограмму."],
+    ["D", "Контакт", "Руки-провода тянутся друг к другу и замыкаются в светящейся точке. Буквально «замкнули контакт» — перекличка с NFC и прикосновением."],
+  ];
+  const use = (id, s, color = "#fff") => `<svg width="${s}" height="${s}" style="color:${color}"><use href="#${id}"/></svg>`;
+  document.getElementById("grid").innerHTML = C.map(([id, name, desc]) => `
+    <div class="c">
+      <h2><span>${id}</span>${name}</h2>
+      <p>${desc}</p>
+      <div class="row">
+        <div class="icon">${use(id, 84)}</div>
+        <div class="icon dark">${use(id, 84)}</div>
+        <div class="stack">
+          <div class="lock on-dark">${use(id, 40)}<span class="word">Smart<em>Meet</em></span></div>
+          <div class="lock on-light">${use(id, 40, "#0a1630")}<span class="word">Smart<em>Meet</em></span></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:18px">
+        <span style="color:#8d9ab8;font-size:13px">Мелкий размер:</span>
+        <div class="tiny">
+          <div style="width:48px;height:48px;border-radius:12px">${use(id, 32)}</div>
+          <div style="width:32px;height:32px">${use(id, 22)}</div>
+          <div style="width:20px;height:20px;border-radius:5px">${use(id, 15)}</div>
+        </div>
+      </div>
+    </div>`).join("");
+</script>
+</body>
+</html>

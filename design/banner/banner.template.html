@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=600, initial-scale=1">
+<title>SmartMeet — баннер</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Rubik:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 600px; height: 1350px; overflow: hidden; }
+  body {
+    font-family: Inter, system-ui, sans-serif; color: #fff; position: relative;
+    background:
+      radial-gradient(520px 420px at 50% 47%, rgba(47,140,255,.28), transparent 70%),
+      radial-gradient(420px 300px at 100% 0%, rgba(96,120,255,.18), transparent 70%),
+      linear-gradient(180deg, #071226 0%, #0a1b3d 45%, #08142d 100%);
+  }
+  /* едва заметная сетка */
+  body::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 40px 40px; mask-image: radial-gradient(70% 55% at 50% 45%, #000, transparent); }
+
+  .top { height: 52px; background: #000; display: flex; align-items: center; padding: 0 24px; gap: 10px;
+    font: 600 15px Inter, sans-serif; letter-spacing: .01em; position: relative; z-index: 2; }
+  .top i { width: 22px; height: 22px; border-radius: 6px; background: #fff; display: grid; place-items: center; color: #000; font: 800 12px Rubik, sans-serif; font-style: normal; }
+  .vote { position: absolute; z-index: 3; right: 30px; top: 0; width: 118px; height: 112px; background: #fff; color: #000;
+    border-radius: 0 0 14px 14px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 16px;
+    font: 600 14px Inter, sans-serif; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+
+  .head { position: relative; z-index: 2; padding: 46px 40px 0; }
+  .logo { width: 76px; height: 76px; border-radius: 22px; display: grid; place-items: center;
+    background: linear-gradient(145deg, #3b95ff, #2552d9); box-shadow: 0 12px 36px rgba(47,140,255,.35), inset 0 1px 0 rgba(255,255,255,.35); }
+  h1 { margin-top: 22px; font: 800 68px/1 Rubik, sans-serif; letter-spacing: -.02em; }
+  .lead { margin-top: 14px; font: 500 21px/1.35 Inter, sans-serif; color: #c9d6f2; max-width: 470px; }
+  .lead b { color: #6fb2ff; font-weight: 600; }
+
+  .stage { position: absolute; left: 0; right: 0; top: 400px; height: 560px; z-index: 1; }
+  .phone { position: absolute; border-radius: 38px; padding: 9px; background: #10141c;
+    box-shadow: 0 0 0 1.5px #2a3142, 0 30px 70px rgba(0,0,0,.55); }
+  .phone .scr { border-radius: 30px; overflow: hidden; background: #06080e; padding-top: 30px; } .phone img { display: block; width: 100%; }
+  .phone::after { content: ""; position: absolute; top: 17px; left: 50%; transform: translateX(-50%); width: 74px; height: 20px; border-radius: 12px; background: #000; }
+  .p-back { width: 212px; left: 304px; top: 34px; transform: rotate(7deg); filter: brightness(.92); }
+  .p-front { width: 240px; left: 88px; top: 0; transform: rotate(-4deg); }
+
+  .chip { position: absolute; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px;
+    font: 600 14px Inter, sans-serif; color: #e8eefb; white-space: nowrap;
+    background: rgba(18,34,70,.72); border: 1px solid rgba(140,180,255,.22); backdrop-filter: blur(10px);
+    box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .chip svg { flex: none; }
+  .c1 { right: 40px; top: 350px; }
+  .c2 { left: 30px; top: 935px; }
+  .c3 { right: 30px; top: 960px; }
+  .c4 { left: 40px; top: 350px; }
+
+  .made { position: absolute; z-index: 2; left: 40px; top: 1030px; }
+  .made b { display: block; font: 700 21px Rubik, sans-serif; }
+  .made span { display: block; margin-top: 4px; font: 500 15px Inter, sans-serif; color: #a9b8d6; }
+
+  .cta { position: absolute; z-index: 2; left: 40px; right: 40px; top: 1110px; height: 200px; border-radius: 22px; background: #fff; color: #0a1630;
+    display: flex; align-items: center; gap: 26px; padding: 24px 28px; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+  .qr { width: 152px; height: 152px; flex: none; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .cta h2 { font: 700 25px/1.15 Rubik, sans-serif; color: #1f6fe5; }
+  .cta p { margin-top: 10px; font: 500 15px/1.4 Inter, sans-serif; color: #3a4762; }
+  .cta small { display: block; margin-top: 12px; font: 600 13px Inter, sans-serif; color: #8592ad; letter-spacing: .02em; }
+</style>
+</head>
+<body>
+  <div class="top"><i>N</i>{{CONTEST}}</div>
+  <div class="vote">vote here</div>
+
+  <div class="head">
+    <div class="logo"><svg width="52" height="52" viewBox="0 0 64 64"><defs><linearGradient id="s" x1="19" x2="45" y1="0" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity=".6"/><stop offset=".5" stop-color="#8ff4ff"/><stop offset="1" stop-color="#ffffff" stop-opacity=".6"/></linearGradient><filter id="g" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="1" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="11" cy="27" r="6.6" fill="#ffffff"/><circle cx="53" cy="27" r="6.6" fill="#ffffff"/><path d="M0 52a11 15 0 0 1 22 0z" fill="#ffffff"/><path d="M42 52a11 15 0 0 1 22 0z" fill="#ffffff"/><path d="M19.5 27H26.2L27.5 24.6L29 31.5L30.6 19.5L32.3 34.5L34 21.3L35.5 29.8L36.9 25.6L37.9 27H44.5" fill="none" stroke="url(#s)" stroke-width="2.2" stroke-linecap="round" stroke-miterlimit="10" filter="url(#g)"/></svg></div>
+    <h1>SmartMeet</h1>
+    <p class="lead">AI подскажет, <b>с кем познакомиться</b> на хакатоне, митапе или конференции.</p>
+  </div>
+
+  <div class="stage">
+    <div class="phone p-back"><div class="scr"><img src="screen-card.png" alt=""></div></div>
+    <div class="phone p-front"><div class="scr"><img src="screen-feed.png" alt=""></div></div>
+  </div>
+
+  <div class="chip c1">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6fb2ff" stroke-width="2.2" stroke-linecap="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></svg>
+    Взаимный мэтч → контакты
+  </div>
+  <div class="chip c4">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6fb2ff" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>
+    Подбор по взаимной пользе
+  </div>
+  <div class="chip c2">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6fb2ff" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10.5a3 3 0 0 1 0 3M10 9a5.5 5.5 0 0 1 0 6"/></svg>
+    NFC-карта события
+  </div>
+  <div class="chip c3">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6fb2ff" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+    Настройка под организатора
+  </div>
+
+  <div class="made">
+    <b>Автор: {{AUTHOR}}</b>
+    <span>Telegram: {{TELEGRAM}}</span>
+  </div>
+
+  <div class="cta">
+    <div class="qr">{{QR}}</div>
+    <div>
+      <h2>Попробуй SmartMeet</h2>
+      <p>Наведи камеру, заполни профиль за минуту и получи 5 полезных знакомств.</p>
+      <small>{{URL}}</small>
+    </div>
+  </div>
+</body>
+</html>

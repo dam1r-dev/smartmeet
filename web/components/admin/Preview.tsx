@@ -4,6 +4,7 @@ import { ApiError, previewRecs, sampleRecommendations, type AdminParticipant, ty
 import { applyScenario, weightSum } from "@/lib/config";
 import { FeedCard, FeedScreen } from "@/components/FeedCard";
 import { PhoneFrame } from "@/components/PhoneFrame";
+import { Card3D } from "@/components/card3d/Card3DLazy";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -77,6 +78,8 @@ export function PreviewPanel({ slug, draft, eventName, participants, participant
   const [deltas, setDeltas] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [mode, setMode] = useState<"feed" | "card">("feed");
+  const [side, setSide] = useState<"front" | "back">("front");
   const draftRef = useRef(draft);
   const recsRef = useRef<Recommendation[]>([]);
   useEffect(() => {
@@ -129,8 +132,20 @@ export function PreviewPanel({ slug, draft, eventName, participants, participant
   const shown = recs.length ? recs : sampleRecs;
   const top = shown[0];
 
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const viewerIdx = participants.findIndex((p) => p.id === (viewerId || participants[0]?.id));
+  const person = viewer
+    ? { name: viewer.name, role: viewer.role, number: viewerIdx >= 0 ? viewerIdx + 1 : 14, qrUrl: `${origin}/c/PREVIEW` }
+    : { name: "Алия", role: "Data Scientist", number: 14, qrUrl: `${origin}/c/PREVIEW` };
+
+  const segBtn = (on: boolean) => `rounded-lg px-4 py-1.5 text-sm font-medium transition ${on ? "bg-[#2f8cff] text-white shadow" : "text-[#9db2dd] hover:text-white"}`;
+
   return (
     <div className="phone-fit">
+      <div role="tablist" aria-label="Режим превью" className="mx-auto mb-3 flex w-fit rounded-xl border border-white/10 bg-black/30 p-1">
+        <button type="button" role="tab" aria-selected={mode === "feed"} onClick={() => setMode("feed")} className={segBtn(mode === "feed")}>Лента</button>
+        <button type="button" role="tab" aria-selected={mode === "card"} onClick={() => setMode("card")} className={segBtn(mode === "card")}>Карта</button>
+      </div>
       <div className="mb-3 flex items-center justify-center gap-2 text-sm">
         <label htmlFor="viewer" className="text-[#8d9ab8]">Смотреть глазами:</label>
         <select
@@ -144,6 +159,27 @@ export function PreviewPanel({ slug, draft, eventName, participants, participant
         </select>
       </div>
 
+      {mode === "card" && (
+        <div>
+          <Card3D
+            design={draft.card_design}
+            event={{ name: eventName || "Название события", tagline: draft.tagline, logo: draft.logo, accent: draft.accent }}
+            person={person}
+            size="lg"
+            side={side}
+            onSideChange={setSide}
+          />
+          <div className="mt-2 flex justify-center gap-2">
+            {(["front", "back"] as const).map((s2) => (
+              <button key={s2} type="button" onClick={() => setSide(s2)} aria-pressed={side === s2} className={`rounded-full border px-3 py-1 text-xs transition ${side === s2 ? "border-[#2f8cff] bg-[#2f8cff]/15 text-white" : "border-white/10 text-[#8d9ab8] hover:text-white"}`}>
+                {s2 === "front" ? "Лицо" : "Оборот"}
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-center text-xs text-[#6d7a99]">Потяните, чтобы повернуть. На обороте — имя и QR выбранного участника</p>
+        </div>
+      )}
+      {mode === "feed" && (<>
       <PhoneFrame loading={loading}>
         <div style={{ "--accent": draft.accent, height: "100%" } as React.CSSProperties}>
           <FeedScreen
@@ -178,6 +214,7 @@ export function PreviewPanel({ slug, draft, eventName, participants, participant
         </div>
       </PhoneFrame>
       <p className="mt-3 text-center text-xs text-[#6d7a99]">Превью обновляется сразу при изменении настроек</p>
+      </>)}
     </div>
   );
 }

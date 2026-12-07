@@ -5,6 +5,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import JSON, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+from .cardcode import random_code
 from .db import Base
 from .schemas import default_config
 
@@ -38,10 +39,21 @@ class Participant(Base):
     contacts: Mapped[dict] = mapped_column(JSON, default=dict)
     answers: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    card_code: Mapped[str] = mapped_column(String(12), unique=True, index=True, default=random_code)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     offer_vec = mapped_column(Vector(DIM))
     seek_vec = mapped_column(Vector(DIM))
     interest_vec = mapped_column(Vector(DIM))
+
+
+class Material(Base):
+    __tablename__ = "materials"
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    title: Mapped[str] = mapped_column(String(120))
+    url: Mapped[str] = mapped_column(String(1000))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class Like(Base):
