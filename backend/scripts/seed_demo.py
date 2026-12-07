@@ -1,0 +1,72 @@
+"""Засев демо-события: python -m scripts.seed_demo (из папки backend). Пересоздаёт событие 'demo'."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from sqlalchemy import delete, select  # noqa: E402
+
+from app.db import SessionLocal, init_db  # noqa: E402
+from app.deps import hash_token, new_token  # noqa: E402
+from app.models import Event, Participant  # noqa: E402
+from app.service import compute_vectors  # noqa: E402
+
+# (имя, роль, offer, seek, interests, goal)
+PEOPLE = [
+    ("Алия", "Data Scientist", "ML-модели, обучение нейросетей, анализ данных на Python", "Фронтенд-разработчика в команду на хакатон", ["ML", "EdTech", "AI"], "team"),
+    ("Данияр", "Frontend-разработчик", "React, Next.js, TypeScript, интерфейсы мобильных веб-приложений", "ML-инженера и бэкендера в команду", ["AI", "EdTech", "Web"], "team"),
+    ("Мадина", "Backend-разработчик", "FastAPI, PostgreSQL, проектирование API и микросервисов", "Дизайнера и продакта для стартапа", ["FinTech", "Cloud", "Backend"], "cofounder"),
+    ("Тимур", "ML-инженер", "NLP, эмбеддинги, поиск по документам, RAG", "Команду для хакатона по AI", ["AI", "NLP", "Search"], "team"),
+    ("Сабина", "UI/UX-дизайнер", "Дизайн интерфейсов в Figma, прототипы, исследование пользователей", "Разработчиков, которые воплотят дизайн", ["Design", "EdTech", "Mobile"], "team"),
+    ("Ерлан", "Product Manager", "Формулирование гипотез, customer development, метрики продукта", "Технического сооснователя для стартапа", ["FinTech", "Startups", "Product"], "cofounder"),
+    ("Айгерим", "HR-менеджер", "Вакансии junior и middle в IT-компании, стажировки", "Талантливых разработчиков и аналитиков для найма", ["Hiring", "Education", "Career"], "hire"),
+    ("Нурлан", "Инвестор", "Ранние инвестиции в стартапы, нетворк в Казахстане и Азии", "Сильные команды в FinTech и AI на ранней стадии", ["Startups", "FinTech", "AI"], "partners"),
+    ("Диана", "Ментор, Staff Engineer", "Менторство по backend-архитектуре и карьерному росту", "Начинающих разработчиков, которым нужен ментор", ["Backend", "Career", "Cloud"], "mentor"),
+    ("Арман", "Студент, junior backend", "Python, Django, базовый SQL, готов быстро учиться", "Ментора по backend и стажировку", ["Backend", "Career", "Python"], "mentee"),
+    ("Камила", "Frontend-разработчик", "Vue, Nuxt, анимации, доступность", "Работу или стажировку во фронтенд-команде", ["Web", "Design", "Mobile"], "job"),
+    ("Бауыржан", "DevOps-инженер", "Docker, Kubernetes, CI/CD, облачная инфраструктура", "Стартапы, которым нужна инфраструктура", ["Cloud", "DevOps", "Security"], "partners"),
+    ("Томирис", "Data Analyst", "SQL, дашборды, A/B-тесты, продуктовая аналитика", "Продакта и команду с данными", ["Analytics", "Product", "FinTech"], "team"),
+    ("Асхат", "Mobile-разработчик", "Flutter, Kotlin, публикация приложений в сторах", "Дизайнера и бэкендера для мобильного приложения", ["Mobile", "EdTech", "Games"], "team"),
+    ("Жанна", "Tech Recruiter", "Открытые позиции backend и ML в продуктовой компании", "Сильных ML-инженеров и бэкендеров", ["Hiring", "AI", "Career"], "hire"),
+    ("Руслан", "ML-инженер", "Компьютерное зрение, PyTorch, деплой моделей", "Работу в AI-компании или сильную команду", ["AI", "Computer Vision", "Robotics"], "job"),
+    ("Самал", "Founder, EdTech", "Опыт запуска образовательной платформы, связи со школами", "Технического кофаундера с опытом backend", ["EdTech", "Startups", "Education"], "cofounder"),
+    ("Олжас", "Security-инженер", "Аудит безопасности веб-приложений, pentest", "Партнёров и клиентов для услуг по безопасности", ["Security", "Cloud", "FinTech"], "partners"),
+    ("Мария", "Product Designer", "Дизайн-системы, брендинг, motion-дизайн", "Команду с сильным разработчиком", ["Design", "Startups", "Games"], "team"),
+    ("Кайрат", "Ментор, CTO", "Помогаю стартапам с технической стратегией и наймом", "Основателей, которым нужна консультация", ["Startups", "Cloud", "Hiring"], "mentor"),
+    ("Лаура", "Студентка, ML", "Python, scikit-learn, курсовые по NLP, хочу практики", "Ментора по машинному обучению", ["AI", "NLP", "Education"], "mentee"),
+    ("Тимофей", "Fullstack-разработчик", "Node.js, React, быстрое прототипирование MVP", "Продакта и дизайнера в команду", ["Startups", "Web", "Product"], "team"),
+    ("Эльвира", "QA-инженер", "Автотесты, Playwright, тестирование API", "Работу в продуктовой команде", ["Quality", "Web", "Career"], "job"),
+    ("Виктор", "Бизнес-аналитик", "Требования, процессы, интеграции банковских систем", "Партнёров по цифровизации финансовых сервисов", ["FinTech", "Analytics", "Product"], "partners"),
+    ("Назгуль", "Game-разработчик", "Unity, C#, игровые механики и прототипы", "Художника и композитора для игры на джем", ["Games", "Design", "Mobile"], "team"),
+    ("Ильяс", "Data Engineer", "Airflow, Spark, потоковая обработка данных", "Ментора и интересные задачи с большими данными", ["Analytics", "Cloud", "Backend"], "mentee"),
+    ("Рита", "Marketing-менеджер", "Запуск продукта, контент, performance-маркетинг", "Стартапы, которым нужен рост пользователей", ["Startups", "Product", "Social"], "partners"),
+    ("Азамат", "Blockchain-разработчик", "Solidity, смарт-контракты, интеграция кошельков", "Кофаундера в Web3-проект", ["Blockchain", "FinTech", "Security"], "cofounder"),
+    ("Гульмира", "Venture-партнёр", "Менторство и инвестиции в EdTech и HealthTech", "Стартапы на ранней стадии для знакомства", ["EdTech", "HealthTech", "Startups"], "networking"),
+    ("Данил", "Студент, любитель технологий", "Любопытство, быстро учусь, пишу на Python", "Новые знакомства и идеи для проектов", ["AI", "Games", "Web"], "networking"),
+]
+
+
+def main():
+    init_db()
+    with SessionLocal() as db:
+        old = db.scalar(select(Event).where(Event.slug == "demo"))
+        if old:
+            db.execute(delete(Participant).where(Participant.event_id == old.id))
+            db.delete(old)
+            db.commit()
+        ev = Event(slug="demo", name="SmartMeet Demo")
+        db.add(ev)
+        db.flush()
+        for n, (name, role, offer, seek, interests, goal) in enumerate(PEOPLE, 1):
+            o, s, i = compute_vectors(offer, seek, interests, role)
+            db.add(Participant(
+                event_id=ev.id, name=name, role=role, offer=offer, seek=seek, interests=interests,
+                goal=goal, contacts={"telegram": f"@demo_user_{n}"},
+                token_hash=hash_token(new_token()), offer_vec=o, seek_vec=s, interest_vec=i,
+            ))
+        db.commit()
+    print(f"Создано событие demo, участников: {len(PEOPLE)}")
+
+
+if __name__ == "__main__":
+    main()

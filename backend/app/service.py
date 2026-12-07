@@ -1,0 +1,55 @@
+"""Общая логика: сериализация профилей, эмбеддинги, мэтчи."""
+from __future__ import annotations
+
+import numpy as np
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from .matching.embedder import get_embedder
+from .models import Event, Like, Participant
+from .schemas import Contacts, EventOut, PublicProfile
+
+
+def public(p: Participant) -> PublicProfile:
+    return PublicProfile(id=p.id, name=p.name, role=p.role, offer=p.offer, seek=p.seek,
+                         interests=list(p.interests or []), goal=p.goal)
+
+
+def contacts_of(p: Participant) -> Contacts:
+    return Contacts(**(p.contacts or {}))
+
+
+def event_out(db: Session, e: Event) -> EventOut:
+    n = db.scalar(select(func.count()).select_from(Participant).where(Participant.event_id == e.id)) or 0
+    return EventOut(id=e.id, slug=e.slug, name=e.name, participants_count=n)
+
+
+def compute_vectors(offer: str, seek: str, interests: list[str], role: str):
+    emb = get_embedder()
+    interest_text = ", ".join(interests) if interests else (role or offer)
+    o = emb.embed([offer], "passage")[0]
+    s = emb.embed([seek], "query")[0]
+    i = emb.embed([interest_text], "passage")[0]
+    return o, s, i
+
+
+def mutual_matches(db: Session, me: Participant) -> list[tuple[Participant, object]]:
+    """[(other, time_of_match)] — новые сверху. Время = позднее из двух лайков."""
+    mine = Like.__table__.alias("m")
+    theirs = Like.__table__.alias("t")
+    rows = db.execute(
+        select(Participant, func.greatest(mine.c.created_at, theirs.c.created_at).label("at"))
+        .select_from(mine)
+        .join(theirs, (theirs.c.participant_id == mine.c.target_id) & (theirs.c.target_id == mine.c.participant_id))
+        .join(Participant, Participant.id == mine.c.target_id)
+        .where(mine.c.participant_id == me.id, mine.c.action == "like", theirs.c.action == "like")
+        .order_by(func.greatest(mine.c.created_at, theirs.c.created_at).desc())
+    ).all()
+    return [(r[0], r[1]) for r in rows]
+
+
+def vec_arrays(people: list[Participant]):
+    off = np.stack([np.asarray(p.offer_vec, dtype=np.float64) for p in people])
+    sk = np.stack([np.asarray(p.seek_vec, dtype=np.float64) for p in people])
+    it = np.stack([np.asarray(p.interest_vec, dtype=np.float64) for p in people])
+    return off, sk, it

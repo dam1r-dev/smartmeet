@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #05070f;
+  --bg2: #0b1a4d;
+  --card: #0a1330;
+  --border: #1e3a8a;
+  --cyan: #22e4ff;
+  --blue: #3b82ff;
+  --text: #eaf2ff;
+  --text2: #c3d3f4;
+  --text3: #9db2dd;
+}
+
+@theme inline {
+  --color-card: var(--card);
+  --color-line: var(--border);
+  --color-cyan: var(--cyan);
+  --color-blue: var(--blue);
+  --color-ink: var(--text);
+  --color-ink2: var(--text2);
+  --color-ink3: var(--text3);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-rubik), system-ui, sans-serif;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  min-height: 100vh;
+  color: var(--text);
+  background: radial-gradient(120% 70% at 50% 0%, var(--bg2) 0%, var(--bg) 70%) no-repeat, var(--bg);
+  background-attachment: fixed;
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+.glow-text {
+  color: var(--cyan);
+  text-shadow: 0 0 14px rgba(34, 228, 255, 0.65), 0 0 32px rgba(34, 228, 255, 0.35);
+}
+
+.btn-accent {
+  background: var(--cyan);
+  color: #05070f;
+  font-weight: 600;
+  box-shadow: 0 0 18px rgba(34, 228, 255, 0.55);
+  transition: transform 0.1s, box-shadow 0.2s, opacity 0.2s;
+}
+.btn-accent:hover:not(:disabled) {
+  box-shadow: 0 0 28px rgba(34, 228, 255, 0.8);
+}
+.btn-accent:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.btn-accent:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-ghost {
+  border: 1px solid var(--border);
+  color: var(--text2);
+  background: transparent;
+}
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--blue);
+  color: var(--text);
+}
+
+.field {
+  width: 100%;
+  background: #060c24;
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 16px;
+  outline: none;
+}
+.field::placeholder {
+  color: #5f78ad;
+}
+.field:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgba(34, 228, 255, 0.15);
+}
+
+.neon-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: 0 0 24px rgba(59, 130, 255, 0.12);
+}

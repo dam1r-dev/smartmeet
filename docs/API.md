@@ -1,0 +1,117 @@
+# SmartMeet API (контракт MVP)
+
+Базовый URL по умолчанию: `http://localhost:8000`. Все тела запросов и ответов в JSON. CORS разрешён для `http://localhost:3000`.
+
+## Авторизация
+
+При вступлении в событие участник получает `token`. Дальше он передаёт его в заголовке:
+
+```
+X-Participant-Token: <token>
+```
+
+Нет токена или токен неверный → `401 {"detail": "invalid token"}`.
+
+## Справочники
+
+`goal` — одна из целей участника на этом событии:
+
+| Значение | Смысл |
+|---|---|
+| `team` | ищу команду или людей в команду |
+| `job` | ищу работу или стажировку |
+| `hire` | нанимаю |
+| `cofounder` | ищу кофаундера |
+| `mentor` | хочу быть ментором |
+| `mentee` | ищу ментора |
+| `partners` | ищу партнёров или клиентов |
+| `networking` | просто знакомлюсь |
+
+## Модели
+
+`PublicProfile` — то, что видят другие до взаимного мэтча (контактов здесь нет):
+
+```json
+{
+  "id": "uuid",
+  "name": "Алия",
+  "role": "Data Scientist",
+  "offer": "ML-модели и работа с данными",
+  "seek": "Фронтенд-разработчика в команду",
+  "interests": ["ML", "EdTech"],
+  "goal": "team"
+}
+```
+
+`Contacts` — только для себя и для взаимных мэтчей:
+
+```json
+{ "telegram": "@aliya", "linkedin": "https://...", "github": "aliya", "email": "a@example.com" }
+```
+
+Все поля `Contacts` необязательны, но при создании профиля хотя бы одно должно быть заполнено.
+
+## Эндпоинты
+
+### `POST /events`
+Создать событие (страница организатора).
+Запрос: `{"name": "KazIT Meetup #5", "slug": "kazit-5"}` (`slug` необязателен, иначе генерируется из имени).
+Ответ `201`: `{"id": "uuid", "slug": "kazit-5", "name": "KazIT Meetup #5", "participants_count": 0}`.
+`slug` занят → `409`.
+
+### `GET /events/{slug}`
+Ответ `200`: тот же объект события с актуальным `participants_count`. Нет события → `404`.
+
+### `POST /events/{slug}/participants`
+Вступить в событие и создать профиль.
+Запрос:
+```json
+{
+  "name": "Дамир",
+  "role": "Frontend-разработчик",
+  "offer": "React, Next.js, дизайн интерфейсов",
+  "seek": "ML-инженера в команду на хакатон",
+  "interests": ["AI", "EdTech"],
+  "goal": "team",
+  "contacts": { "telegram": "@damir" }
+}
+```
+Ограничения: `name` 1–60 символов, `role` до 80, `offer` и `seek` 3–500, `interests` до 10 строк по 40 символов.
+Ответ `201`: `{"participant": PublicProfile, "contacts": Contacts, "token": "..."}`.
+Ошибка валидации → `422`.
+
+### `GET /me`
+Ответ `200`: `{"participant": PublicProfile, "contacts": Contacts, "event": Event}`.
+
+### `GET /recommendations?limit=5`
+Рекомендации для текущего участника внутри его события. `limit` 1–20, по умолчанию 5. Не включает самого участника, уже лайкнутых, пропущенных и уже сматченных.
+Ответ `200`:
+```json
+[
+  {
+    "participant": PublicProfile,
+    "score": 0.82,
+    "reason": "Вы ищете ML-инженера, а Алия ищет фронтенд-разработчика.",
+    "icebreaker": "Привет! Ты ещё ищешь фронтенд в команду?"
+  }
+]
+```
+
+### `POST /likes`
+Запрос: `{"target_id": "uuid", "action": "like"}` или `"action": "skip"`.
+Ответ `200`:
+- нет взаимности: `{"matched": false}`;
+- взаимно: `{"matched": true, "match": {"participant": PublicProfile, "contacts": Contacts}}`.
+Цель из другого события или сам участник → `400`. Нет цели → `404`. Повторный запрос с тем же `target_id` заменяет прежнее действие.
+
+### `GET /matches`
+Ответ `200`: `[{"participant": PublicProfile, "contacts": Contacts}]`, новые сверху.
+
+### `GET /health`
+Ответ `200`: `{"status": "ok"}`.
+
+## Правила приватности
+
+- Контакты другого участника API отдаёт только после взаимного `like`.
+- В объяснение (`reason`, `icebreaker`) никогда не попадают контакты.
+- Текст профиля считается недоверенным вводом.

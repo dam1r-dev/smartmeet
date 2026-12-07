@@ -13,6 +13,11 @@ venv/
 node_modules/
 .next/
 dist/
+next-env.d.ts
+*.tsbuildinfo
+
+# Тесты
+.pytest_cache/
 
 # Система и Office
 .DS_Store
