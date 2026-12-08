@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_session
-from ..deps import admin_event, hash_token, new_token
+from ..deps import admin_event, hash_token, new_token, platform_key
 from ..cardcode import random_code
 from ..models import Event, Like, Material, Participant
 from ..schemas import (AdminOut, AdminParticipant, AdminStats, CardLink, EventConfig, EventCreate, EventCreated,
@@ -25,7 +25,7 @@ def _slugify(name: str) -> str:
     return s or "event"
 
 
-@router.post("/events", response_model=EventCreated, status_code=201)
+@router.post("/events", response_model=EventCreated, status_code=201, dependencies=[Depends(platform_key)])
 def create_event(body: EventCreate, db: Session = Depends(get_session)):
     explicit = body.slug is not None
     slug = (body.slug or _slugify(body.name)).lower()

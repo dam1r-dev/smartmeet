@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://smartmeet:smartmeet@localhost:5432/smartmeet"
     embedder: str = "hash"  # hash | e5
     cors_origins: str = "http://localhost:3000"
+    # ключ владельца платформы: без него POST /events закрыт (события — по заявке)
+    platform_key: str = ""
+    # адрес веб-клиента для ссылок, которые печатает scripts/create_event.py
+    web_url: str = "http://localhost:3000"
 
     @property
     def cors_list(self) -> list[str]:

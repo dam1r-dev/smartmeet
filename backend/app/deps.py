@@ -5,6 +5,7 @@ from fastapi import Depends, Header, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .config import settings
 from .db import get_session
 from .models import Event, Participant
 
@@ -15,6 +16,13 @@ def hash_token(token: str) -> str:
 
 def new_token() -> str:
     return secrets.token_urlsafe(32)
+
+
+def platform_key(x_platform_key: str | None = Header(default=None)) -> None:
+    """Создание событий — только по ключу платформы. Пустой PLATFORM_KEY закрывает создание полностью."""
+    key = settings.platform_key
+    if not key or not x_platform_key or not secrets.compare_digest(x_platform_key, key):
+        raise HTTPException(403, "event creation is by application only")
 
 
 def current_participant(

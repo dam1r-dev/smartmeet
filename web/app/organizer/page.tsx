@@ -5,6 +5,9 @@ import { useState } from "react";
 import { ApiError, createEvent, setAdminToken } from "@/lib/api";
 import { Logo } from "@/components/ui";
 
+// Создание событий — по заявке: форма на лендинге, ключ платформы только у владельца
+const APPLY_URL = "https://dam1r-dev.github.io/smartmeet/#apply";
+
 const PERKS = [
   ["Свой стиль", "Цвет, логотип и один из трёх дизайнов ленты"],
   ["Сценарий подбора", "Хакатон, ярмарка вакансий или конференция"],
@@ -15,6 +18,7 @@ export default function OrganizerPage() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
+  const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -27,11 +31,15 @@ export default function OrganizerPage() {
     setBusy(true);
     setError("");
     try {
-      const ev = await createEvent(n, s || undefined);
+      const ev = await createEvent(n, s || undefined, key.trim() || undefined);
       setAdminToken(ev.slug, ev.admin_token);
       router.push(`/e/${ev.slug}/admin`);
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 409 ? "Такой адрес уже занят, выберите другой" : err instanceof Error ? err.message : "Ошибка");
+      setError(
+        err instanceof ApiError && err.status === 409 ? "Такой адрес уже занят, выберите другой"
+        : err instanceof ApiError && err.status === 403 ? "Неверный ключ доступа. События создаются по заявке — ссылка ниже."
+        : err instanceof Error ? err.message : "Ошибка",
+      );
       setBusy(false);
     }
   }
@@ -41,7 +49,9 @@ export default function OrganizerPage() {
       <div className="text-center">
         <Link href="/"><Logo size="text-2xl" /></Link>
         <h1 className="mt-6 font-display text-3xl font-semibold leading-tight">Создайте событие и настройте под себя</h1>
-        <p className="mx-auto mt-3 max-w-sm text-sm text-ink3">Через минуту у вас будет ссылка для участников и экран с живым превью ленты.</p>
+        <p className="mx-auto mt-3 max-w-sm text-sm text-ink3">
+          События подключаются по заявке. <a href={APPLY_URL} className="text-cyan hover:underline">Оставьте заявку</a> — мы проверим её и пришлём ссылку на панель организатора.
+        </p>
       </div>
 
       <form onSubmit={submit} className="neon-card space-y-4 p-6" noValidate>
@@ -56,12 +66,16 @@ export default function OrganizerPage() {
             <input id="slug" className="field" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="ai-hack-almaty" autoCapitalize="none" autoCorrect="off" />
           </div>
         </div>
+        <div>
+          <label htmlFor="key" className="mb-1 block text-sm text-ink2">Ключ доступа</label>
+          <input id="key" type="password" className="field" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Выдаётся после одобрения заявки" autoComplete="off" />
+        </div>
         {error && <p role="alert" className="rounded-xl border border-[#7A1E2E] bg-[#2A0E16] p-3 text-sm text-[#FF9AA8]">{error}</p>}
-        <button type="submit" disabled={busy || !name.trim()} className="btn-accent w-full rounded-xl py-3.5 text-base">
+        <button type="submit" disabled={busy || !name.trim() || !key.trim()} className="btn-accent w-full rounded-xl py-3.5 text-base">
           {busy ? "Создаём…" : "Создать событие"}
         </button>
         <p className="text-center text-xs text-ink3">
-          Уже есть событие? <Link href="/e/demo/admin" className="text-cyan hover:underline">Открыть демо-кабинет</Link>
+          Нет ключа? <a href={APPLY_URL} className="text-cyan hover:underline">Подать заявку</a> · Уже есть событие? <Link href="/e/demo/admin" className="text-cyan hover:underline">Открыть демо-кабинет</Link>
         </p>
       </form>
 

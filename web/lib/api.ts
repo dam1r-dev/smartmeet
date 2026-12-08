@@ -286,11 +286,12 @@ export function setCardCode(slug: string, code: string) {
 // ---- fetch-обёртка ----
 async function request<T>(
   path: string,
-  opts: { method?: string; body?: unknown; token?: string | null; adminToken?: string | null } = {},
+  opts: { method?: string; body?: unknown; token?: string | null; adminToken?: string | null; platformKey?: string | null } = {},
 ): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (opts.token) headers["X-Participant-Token"] = opts.token;
   if (opts.adminToken) headers["X-Admin-Token"] = opts.adminToken;
+  if (opts.platformKey) headers["X-Platform-Key"] = opts.platformKey;
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
@@ -488,7 +489,7 @@ export async function getMatches(token: string): Promise<Match[]> {
 }
 
 // ---- организатор ----
-export async function createEvent(name: string, slug?: string): Promise<EventInfo & { admin_token: string }> {
+export async function createEvent(name: string, slug?: string, platformKey?: string): Promise<EventInfo & { admin_token: string }> {
   if (DEMO) {
     await delay(400);
     const s = slug || slugify(name);
@@ -497,7 +498,7 @@ export async function createEvent(name: string, slug?: string): Promise<EventInf
     demoSave(s, { name, config });
     return { id: "demo-event", slug: s, name, participants_count: 0, config, admin_token: DEMO_ADMIN_TOKEN };
   }
-  const ev = await request<EventInfo & { admin_token: string }>("/events", { method: "POST", body: { name, ...(slug ? { slug } : {}) } });
+  const ev = await request<EventInfo & { admin_token: string }>("/events", { method: "POST", body: { name, ...(slug ? { slug } : {}) }, platformKey });
   return { ...ev, config: withDefaults(ev.config) };
 }
 

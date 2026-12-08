@@ -48,7 +48,26 @@
   .final{text-align:center;border:1px solid var(--line);background:linear-gradient(160deg,rgba(59,149,255,.18),rgba(255,255,255,.03));border-radius:28px;padding:48px 24px}
   .final .cta{justify-content:center}
   footer{color:var(--muted);font-size:14px;padding:40px 0 50px;text-align:center}
+  [hidden]{display:none!important}
+  .apply form{max-width:720px;margin:0 auto;text-align:left;display:grid;gap:16px}
+  .apply label{display:grid;gap:7px;font-size:14px;color:#d6e0f7;font-weight:500}
+  .apply input,.apply select,.apply textarea{font:inherit;font-size:16px;color:var(--text);background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:12px;padding:12px 14px;width:100%;outline:none;transition:border-color .15s,box-shadow .15s}
+  .apply select option{color:#0b1530}
+  .apply input:focus,.apply select:focus,.apply textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,149,255,.25)}
+  .apply input[type=date]{color-scheme:dark}
+  .apply .invalid{border-color:#ff6b7a}
+  .apply .f2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .apply .f3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+  .apply .check{display:flex;align-items:center;gap:10px;font-weight:400}
+  .apply .check input{width:18px;height:18px;accent-color:var(--accent)}
+  .apply .err{color:#ff8a96;margin:0;font-size:14px}
+  .apply button{border:0;cursor:pointer;color:#fff;justify-self:start;font:inherit;font-weight:600}
+  .apply h3{font-size:24px;margin:0 0 8px}
+  .apply pre{max-width:560px;margin:0 auto 22px;text-align:left;white-space:pre-wrap;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:14px;padding:16px;font-size:14px;color:#cfe3ff}
+  .apply .btn.ghost{color:var(--text);cursor:pointer;font:inherit;font-weight:600}
   @media (max-width:860px){
+    .apply .f2,.apply .f3{grid-template-columns:1fr}
+    .apply button{justify-self:stretch;justify-content:center}
     .hero{grid-template-columns:1fr;padding-top:10px}
     .phones{height:440px}
     .phone{width:190px;border-radius:30px;border-width:6px}
@@ -76,7 +95,7 @@
         <span class="chip">Настройка под организатора</span>
       </div>
       <div class="cta">
-        <a class="btn primary" href="https://t.me/akogdndm">Подключить своё событие →</a>
+        <a class="btn primary" href="#apply">Подключить своё событие →</a>
         <a class="btn ghost" href="#how">Как это работает</a>
       </div>
     </div>
@@ -108,16 +127,103 @@
   </div>
 </div></section>
 
-<div class="wrap"><section>
-  <div class="final">
-    <h2>Проведём ваше следующее событие вместе</h2>
-    <p class="sub" style="margin:0 auto 26px">Напишите — подключим SmartMeet к вашему митапу или хакатону.</p>
-    <div class="cta">
-      <a class="btn primary" href="https://t.me/akogdndm">Написать в Telegram</a>
-      <a class="btn ghost" href="https://github.com/dam1r-dev/smartmeet">GitHub</a>
+<div class="wrap"><section id="apply">
+  <div class="final apply">
+    <h2>Заявка на подключение события</h2>
+    <p class="sub" style="margin:0 auto 28px">Расскажите о событии — мы проверим заявку и пришлём ссылку на панель организатора, где вы настроите подбор, дизайн и NFC-карты.</p>
+
+    <form id="applyForm" novalidate>
+      <div class="f2">
+        <label>Ваше имя *<input name="name" required maxlength="80" autocomplete="name"></label>
+        <label>Telegram или email *<input name="contact" required maxlength="120" placeholder="@username или почта"></label>
+      </div>
+      <label>Название события *<input name="event" required maxlength="120" placeholder="Например, AI Hackathon Almaty"></label>
+      <div class="f3">
+        <label>Формат *
+          <select name="type" required>
+            <option value="">Выберите</option>
+            <option>Хакатон</option><option>Митап</option><option>Конференция</option>
+            <option>Ярмарка вакансий</option><option>Другое</option>
+          </select>
+        </label>
+        <label>Дата *<input name="date" type="date" required></label>
+        <label>Участников *
+          <select name="size" required>
+            <option value="">Сколько</option>
+            <option>до 50</option><option>50–150</option><option>150–500</option><option>500+</option>
+          </select>
+        </label>
+      </div>
+      <div class="f2">
+        <label>Город<input name="city" maxlength="60" placeholder="Алматы"></label>
+        <label>Организация<input name="org" maxlength="100" placeholder="Компания, вуз или комьюнити"></label>
+      </div>
+      <label>Что важно для вас<textarea name="note" rows="3" maxlength="600" placeholder="Например: собрать команды на хакатон, NFC-карты участникам, сертификаты"></textarea></label>
+      <label class="check"><input type="checkbox" name="nfc"> Интересуют NFC-карты события</label>
+      <p class="err" id="applyErr" hidden>Заполните поля со звёздочкой.</p>
+      <button class="btn primary" type="submit">Отправить заявку →</button>
+    </form>
+
+    <div id="applyDone" hidden>
+      <h3>Почти готово!</h3>
+      <p class="sub" style="margin:0 auto 18px">Текст заявки скопирован. В открывшемся Telegram вставьте его в чат и отправьте. Если Telegram не открылся — нажмите кнопку ниже.</p>
+      <pre id="applyText"></pre>
+      <div class="cta">
+        <a class="btn primary" id="applyTg" href="https://t.me/akogdndm" target="_blank" rel="noopener">Открыть Telegram</a>
+        <button class="btn ghost" type="button" id="applyCopy">Скопировать ещё раз</button>
+      </div>
     </div>
   </div>
 </section></div>
+
+<script>
+(function () {
+  var form = document.getElementById('applyForm');
+  var done = document.getElementById('applyDone');
+  var err = document.getElementById('applyErr');
+  var pre = document.getElementById('applyText');
+  function copy(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).catch(function () { fallback(text); });
+    fallback(text); return Promise.resolve();
+  }
+  function fallback(text) {
+    var t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} t.remove();
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var d = new FormData(form), bad = false;
+    form.querySelectorAll('[required]').forEach(function (el) {
+      var empty = !String(el.value || '').trim();
+      el.classList.toggle('invalid', empty); if (empty) bad = true;
+    });
+    err.hidden = !bad;
+    if (bad) { form.querySelector('.invalid').focus(); return; }
+    var v = function (k) { return String(d.get(k) || '').trim(); };
+    var date = v('date') ? v('date').split('-').reverse().join('.') : '';
+    var lines = [
+      'Заявка SmartMeet',
+      'Событие: ' + v('event'),
+      'Формат: ' + v('type') + ' · ' + date + ' · ' + v('size') + ' участников',
+      v('city') && ('Город: ' + v('city')),
+      v('org') && ('Организация: ' + v('org')),
+      'Контакт: ' + v('name') + ', ' + v('contact'),
+      d.get('nfc') ? 'Интересуют NFC-карты: да' : '',
+      v('note') && ('Комментарий: ' + v('note'))
+    ].filter(Boolean);
+    var text = lines.join('\n');
+    pre.textContent = text;
+    copy(text);
+    window.open('https://t.me/akogdndm', '_blank', 'noopener');
+    form.hidden = true; done.hidden = false;
+    done.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  form.addEventListener('input', function (e) { if (e.target.classList) e.target.classList.remove('invalid'); });
+  document.getElementById('applyCopy').addEventListener('click', function () {
+    var b = this; copy(pre.textContent).then(function () { b.textContent = 'Скопировано ✓'; });
+  });
+})();
+</script>
 
 <footer>SmartMeet · Автор: Damir Panzhazov · <a href="https://t.me/akogdndm">@akogdndm</a></footer>
 </body>

@@ -2,6 +2,7 @@ import os
 
 # тесты детерминированы и не качают модель, даже если в .env стоит EMBEDDER=e5
 os.environ["EMBEDDER"] = "hash"
+os.environ["PLATFORM_KEY"] = PLATFORM_KEY = "test-platform-key"
 
 import pytest  # noqa: E402
 from sqlalchemy import create_engine, text
@@ -53,6 +54,6 @@ def client(test_engine):
     from app.deps import current_participant  # noqa: F401
 
     # lifespan вызывает init_db на боевом engine; в тестах не нужен
-    c = TestClient(app)
+    c = TestClient(app, headers={"X-Platform-Key": PLATFORM_KEY})
     yield c
     app.dependency_overrides.clear()
