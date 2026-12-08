@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartMeet — AI подскажет, с кем познакомиться</title>
+<meta name="description" content="SmartMeet подбирает полезные знакомства на хакатонах, митапах и конференциях. AI + математика взаимной пользы, NFC-карты событий.">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#07122b;--bg2:#0b1d45;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.12);--text:#eef3ff;--muted:#a8b6d6;--accent:#3b95ff;--spark:#8ff4ff}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--text);background:radial-gradient(1200px 700px at 80% -10%,#1b3f8f 0,transparent 60%),radial-gradient(900px 600px at -10% 40%,#12306e 0,transparent 55%),var(--bg);min-height:100vh;line-height:1.5}
+  a{color:inherit}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+  nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+  .brand{display:flex;align-items:center;gap:10px;font-family:Rubik,sans-serif;font-weight:800;font-size:22px;text-decoration:none}
+  .brand img{width:36px;height:36px}
+  .brand b{color:var(--spark);font-weight:800}
+  .navlinks a{color:var(--muted);text-decoration:none;margin-left:22px;font-size:15px}
+  .navlinks a:hover{color:var(--text)}
+  .hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;padding:40px 0 70px}
+  h1{font-family:Rubik,sans-serif;font-weight:800;font-size:clamp(44px,7vw,84px);line-height:1;margin:0 0 20px;letter-spacing:-.02em}
+  .lead{font-size:clamp(18px,2.2vw,22px);color:var(--muted);margin:0 0 28px;max-width:34ch}
+  .lead em{font-style:normal;color:var(--accent);font-weight:600}
+  .chips{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:32px}
+  .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-size:14px;color:#d6e0f7}
+  .cta{display:flex;flex-wrap:wrap;gap:12px}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:14px 22px;border-radius:14px;font-weight:600;text-decoration:none;font-size:16px}
+  .btn.primary{background:linear-gradient(135deg,#3b95ff,#2459e0);box-shadow:0 10px 30px rgba(59,149,255,.35)}
+  .btn.ghost{border:1px solid var(--line);background:var(--card)}
+  .phones{position:relative;height:560px}
+  .phone{position:absolute;width:250px;border-radius:38px;border:8px solid #0d1426;background:#0d1426;box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08);overflow:hidden}
+  .phone img{display:block;width:100%}
+  .phone.a{left:6%;top:0;transform:rotate(-6deg)}
+  .phone.b{right:4%;top:70px;transform:rotate(5deg)}
+  section{padding:60px 0}
+  h2{font-family:Rubik,sans-serif;font-size:clamp(30px,4vw,44px);margin:0 0 12px}
+  .sub{color:var(--muted);margin:0 0 34px;max-width:60ch}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .card{border:1px solid var(--line);background:var(--card);border-radius:22px;padding:24px;backdrop-filter:blur(10px)}
+  .card .n{font-family:Rubik,sans-serif;font-size:14px;color:var(--spark);margin-bottom:10px;letter-spacing:.08em}
+  .card h3{margin:0 0 8px;font-size:20px}
+  .card p{margin:0;color:var(--muted);font-size:15px}
+  .formula{font-family:ui-monospace,Consolas,monospace;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:14px;padding:16px 18px;color:#cfe3ff;margin-top:18px;font-size:15px}
+  .final{text-align:center;border:1px solid var(--line);background:linear-gradient(160deg,rgba(59,149,255,.18),rgba(255,255,255,.03));border-radius:28px;padding:48px 24px}
+  .final .cta{justify-content:center}
+  footer{color:var(--muted);font-size:14px;padding:40px 0 50px;text-align:center}
+  @media (max-width:860px){
+    .hero{grid-template-columns:1fr;padding-top:10px}
+    .phones{height:440px}
+    .phone{width:190px;border-radius:30px;border-width:6px}
+    .phone.a{left:2%}.phone.b{right:2%;top:50px}
+    .grid{grid-template-columns:1fr}
+    .navlinks a:not(.keep){display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#"><img src="assets/icon.svg" alt=""><span>Smart<b>Meet</b></span></a>
+    <div class="navlinks"><a href="#how">Как работает</a><a href="#org">Организаторам</a><a class="keep" href="https://t.me/akogdndm">Связаться</a></div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <h1>SmartMeet</h1>
+      <p class="lead">AI подскажет, <em>с кем познакомиться</em> на хакатоне, митапе или конференции.</p>
+      <div class="chips">
+        <span class="chip">Подбор по взаимной пользе</span>
+        <span class="chip">Взаимный мэтч → контакты</span>
+        <span class="chip">NFC-карта события</span>
+        <span class="chip">Настройка под организатора</span>
+      </div>
+      <div class="cta">
+        <a class="btn primary" href="https://t.me/akogdndm">Подключить своё событие →</a>
+        <a class="btn ghost" href="#how">Как это работает</a>
+      </div>
+    </div>
+    <div class="phones" aria-hidden="true">
+      <div class="phone a"><img src="assets/screen-feed.png" alt=""></div>
+      <div class="phone b"><img src="assets/screen-card.png" alt=""></div>
+    </div>
+  </header>
+</div>
+
+<section id="how"><div class="wrap">
+  <h2>Как это работает</h2>
+  <p class="sub">Минута на профиль — и вместо случайных разговоров у кофемашины пять людей, которым вы действительно полезны друг другу.</p>
+  <div class="grid">
+    <div class="card"><div class="n">01</div><h3>Сканируешь QR или NFC</h3><p>Заходишь в событие и за минуту заполняешь профиль: кто ты, что умеешь, что ищешь.</p></div>
+    <div class="card"><div class="n">02</div><h3>AI подбирает людей</h3><p>Смысловые эмбеддинги и матрица целей находят тех, с кем у вас взаимная польза, а не просто общие слова.</p></div>
+    <div class="card"><div class="n">03</div><h3>Мэтч — и контакты</h3><p>Лайк в обе стороны открывает контакты. Каждая рекомендация объясняет, почему вам стоит поговорить.</p></div>
+  </div>
+  <div class="formula">Score = w<sub>M</sub>·смысл + w<sub>I</sub>·интересы + w<sub>G</sub>·цели &nbsp;→&nbsp; MMR для разнообразия выдачи</div>
+</div></section>
+
+<section id="org"><div class="wrap">
+  <h2>Для организаторов</h2>
+  <p class="sub">Хакатон, ярмарка вакансий или конференция — свой сценарий подбора, свой дизайн и NFC-карты, которые участники забирают с собой.</p>
+  <div class="grid">
+    <div class="card"><div class="n">СЦЕНАРИИ</div><h3>Свои веса и вопросы</h3><p>Пресеты для хакатона, ярмарки и конференции, свои поля анкеты и цели участников.</p></div>
+    <div class="card"><div class="n">NFC-КАРТЫ</div><h3>Визитка события</h3><p>3D-дизайнер карты: металл, голография, стекло. На карте — фото, материалы и сертификат.</p></div>
+    <div class="card"><div class="n">БРЕНДИНГ</div><h3>Под ваш стиль</h3><p>Тема ленты, цвет, логотип и живое превью — всё настраивается без разработчиков.</p></div>
+  </div>
+</div></section>
+
+<div class="wrap"><section>
+  <div class="final">
+    <h2>Проведём ваше следующее событие вместе</h2>
+    <p class="sub" style="margin:0 auto 26px">Напишите — подключим SmartMeet к вашему митапу или хакатону.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://t.me/akogdndm">Написать в Telegram</a>
+      <a class="btn ghost" href="https://github.com/dam1r-dev/smartmeet">GitHub</a>
+    </div>
+  </div>
+</section></div>
+
+<footer>SmartMeet · Автор: Damir Panzhazov · <a href="https://t.me/akogdndm">@akogdndm</a></footer>
+</body>
+</html>
