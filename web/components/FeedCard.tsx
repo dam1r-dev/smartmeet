@@ -332,7 +332,7 @@ export function FeedScreen({ theme, brand, modules, position, inPhone, preview, 
       {theme === "minimal" && (
         <div className="top">
           <div className="event">
-            {brand.logo ? <img className="cover" src={brand.logo} alt="" /> : <div className="cover" />}
+            {brand.logo ? <img className="cover" src={brand.logo} alt="" /> : <div className="cover" aria-hidden="true" style={{ display: "grid", placeItems: "center", color: "#fff", font: "700 17px var(--font-rubik), system-ui, sans-serif" }}>{(brand.name.trim()[0] || "?").toUpperCase()}</div>}
             <div>
               <b>{brand.name}</b>
               <span>{sub || "Нетворкинг на событии"}</span>

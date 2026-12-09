@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_session
 from ..deps import admin_event, hash_token, new_token, platform_key
+from ..ratelimit import rate_limit
 from ..cardcode import random_code
 from ..models import Event, Like, Material, Participant
 from ..schemas import (AdminOut, AdminParticipant, AdminStats, CardLink, EventConfig, EventCreate, EventCreated,
@@ -25,7 +26,7 @@ def _slugify(name: str) -> str:
     return s or "event"
 
 
-@router.post("/events", response_model=EventCreated, status_code=201, dependencies=[Depends(platform_key)])
+@router.post("/events", response_model=EventCreated, status_code=201, dependencies=[Depends(rate_limit("create_event", 10, 60)), Depends(platform_key)])
 def create_event(body: EventCreate, db: Session = Depends(get_session)):
     explicit = body.slug is not None
     slug = (body.slug or _slugify(body.name)).lower()
@@ -77,10 +78,15 @@ def _validate_answers(cfg: EventConfig, body: ParticipantCreate) -> None:
     body.answers = {k: v.strip() for k, v in body.answers.items() if v and v.strip()}
 
 
-@router.post("/events/{slug}/participants", response_model=JoinOut, status_code=201)
+@router.post("/events/{slug}/participants", response_model=JoinOut, status_code=201,
+             dependencies=[Depends(rate_limit("join", 300, 600))])
 def join(slug: str, body: ParticipantCreate, db: Session = Depends(get_session)):
     e = _get_event(db, slug)
-    _validate_answers(event_config(e), body)
+    cfg = event_config(e)
+    # лимит участников на событие
+    if db.scalar(select(func.count()).select_from(Participant).where(Participant.event_id == e.id)) >= cfg.max_participants:
+        raise HTTPException(409, "event is full")
+    _validate_answers(cfg, body)
     o, s, i = compute_vectors(body.offer, body.seek, body.interests, body.role)
     token = new_token()
     code = random_code()

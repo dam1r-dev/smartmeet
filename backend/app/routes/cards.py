@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_session
 from ..deps import hash_token
+from ..ratelimit import rate_limit
 from ..models import Event, Like, Material, Participant
 from ..schemas import CardOut, MatchOut
 from ..service import contacts_of, event_config, event_out, mutual_matches, public
@@ -21,7 +22,7 @@ def optional_participant(
     return db.scalar(select(Participant).where(Participant.token_hash == hash_token(x_participant_token)))
 
 
-@router.get("/cards/{code}", response_model=CardOut)
+@router.get("/cards/{code}", response_model=CardOut, dependencies=[Depends(rate_limit("card", 600, 60))])
 def get_card(code: str, viewer: Participant | None = Depends(optional_participant),
              db: Session = Depends(get_session)):
     owner = db.scalar(select(Participant).where(Participant.card_code == code.strip().upper()))

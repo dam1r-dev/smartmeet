@@ -109,3 +109,52 @@ def test_like_errors(client):
     assert client.post("/likes", json={"target_id": a, "action": "like"}, headers=ha).status_code == 400
     assert client.post("/likes", json={"target_id": str(uuid.uuid4()), "action": "like"}, headers=ha).status_code == 404
     assert client.post("/likes", json={"target_id": b, "action": "love"}, headers=ha).status_code == 422
+
+
+def _make_bot(engine, slug, name="Бот"):
+    """Демо-бот создаётся напрямую в БД (как seed_demo)."""
+    from sqlalchemy.orm import Session
+    from app.models import Participant
+    from app.service import compute_vectors
+    from app.deps import hash_token, new_token
+    from sqlalchemy import select
+    pr = profile(name, contacts={"telegram": "@bot_" + name.lower()})
+    with Session(engine, expire_on_commit=False) as db:
+        from app.models import Event
+        ev = db.scalar(select(Event).where(Event.slug == slug))
+        o, s, i = compute_vectors(pr["offer"], pr["seek"], pr["interests"], pr["role"])
+        b = Participant(event_id=ev.id, name=name, role=pr["role"], offer=pr["offer"], seek=pr["seek"], interests=pr["interests"],
+                        goal=pr["goal"], contacts=pr["contacts"], is_bot=True, token_hash=hash_token(new_token()),
+                        offer_vec=o, seek_vec=s, interest_vec=i)
+        db.add(b)
+        db.commit()
+        return str(b.id)
+
+
+def test_like_bot_auto_matches(client, test_engine):
+    client.post("/events", json={"name": "E", "slug": "bots"})
+    bot = _make_bot(test_engine, "bots")
+    _, h = join(client, "bots", name="Human")
+    r = client.post("/likes", json={"target_id": bot, "action": "like"}, headers=h)
+    assert r.status_code == 200 and r.json()["matched"] is True
+    assert r.json()["match"]["contacts"]["telegram"] == "@bot_бот"
+    assert len(client.get("/matches", headers=h).json()) == 1
+    # повторный лайк не ломается
+    assert client.post("/likes", json={"target_id": bot, "action": "like"}, headers=h).json()["matched"] is True
+
+
+def test_skip_bot_no_match(client, test_engine):
+    client.post("/events", json={"name": "E", "slug": "bots2"})
+    bot = _make_bot(test_engine, "bots2")
+    _, h = join(client, "bots2", name="Human")
+    r = client.post("/likes", json={"target_id": bot, "action": "skip"}, headers=h)
+    assert r.json()["matched"] is False
+    assert client.get("/matches", headers=h).json() == []
+
+
+def test_like_non_bot_no_auto_match(client):
+    client.post("/events", json={"name": "E", "slug": "bots3"})
+    b_id, _ = join(client, "bots3", name="Bob")
+    _, ha = join(client, "bots3", name="Alice")
+    r = client.post("/likes", json={"target_id": b_id, "action": "like"}, headers=ha)
+    assert r.json()["matched"] is False

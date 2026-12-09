@@ -47,6 +47,15 @@ PEOPLE = [
     ("Данил", "Студент, любитель технологий", "Любопытство, быстро учусь, пишу на Python", "Новые знакомства и идеи для проектов", ["AI", "Games", "Web"], "networking"),
 ]
 
+# демо-контакты: telegram-ники ботов (ненастоящие)
+TG = {
+    "Алия": "aliya_ds", "Данияр": "daniyar_front", "Мадина": "madina_api", "Тимур": "timur_nlp", "Сабина": "sabina_ux",
+    "Ерлан": "erlan_pm", "Айгерим": "aigerim_hr", "Нурлан": "nurlan_invest", "Диана": "diana_mentor", "Арман": "arman_py",
+    "Камила": "kamila_vue", "Бауыржан": "bauyrzhan_ops", "Томирис": "tomiris_data", "Асхат": "askhat_mobile", "Жанна": "zhanna_rec",
+    "Руслан": "ruslan_cv", "Самал": "samal_edtech", "Олжас": "olzhas_sec", "Мария": "maria_design", "Кайрат": "kairat_cto",
+    "Лаура": "laura_ml", "Тимофей": "timofey_fs", "Эльвира": "elvira_qa", "Виктор": "viktor_ba", "Назгуль": "nazgul_games",
+    "Ильяс": "ilyas_de", "Рита": "rita_mkt", "Азамат": "azamat_web3", "Гульмира": "gulmira_vc", "Данил": "danil_tech",
+}
 
 TRACKS = ["AI", "FinTech", "EdTech", "Open"]
 
@@ -67,6 +76,9 @@ def _track(interests: list[str]) -> str:
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):  # кириллица в консоли Windows
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     init_db()
     with SessionLocal() as db:
         old = db.scalar(select(Event).where(Event.slug == "demo"))
@@ -87,7 +99,7 @@ def main():
             o, s, i = compute_vectors(offer, seek, interests, role)
             db.add(Participant(
                 event_id=ev.id, name=name, role=role, offer=offer, seek=seek, interests=interests,
-                goal=goal, answers={"track": _track(interests)}, contacts={"telegram": f"@demo_user_{n}"},
+                goal=goal, answers={"track": _track(interests)}, contacts={"telegram": f"@{TG[name]}"}, is_bot=True,
                 token_hash=hash_token(new_token()), offer_vec=o, seek_vec=s, interest_vec=i,
             ))
         for kind, title, url in MATERIALS:

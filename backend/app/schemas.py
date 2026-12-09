@@ -112,6 +112,7 @@ class EventConfig(BaseModel):
     goals: list[Goal] = Field(default_factory=lambda: list(ALL_GOALS))
     fields: list[FormField] = Field(default_factory=list, max_length=8)
     modules: Modules = Field(default_factory=Modules)
+    max_participants: int = Field(default=1000, ge=1, le=10000)
 
     @field_validator("accent")
     @classmethod

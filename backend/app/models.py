@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .cardcode import random_code
@@ -38,6 +38,7 @@ class Participant(Base):
     goal: Mapped[str] = mapped_column(String(20))
     contacts: Mapped[dict] = mapped_column(JSON, default=dict)
     answers: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
+    is_bot: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # демо-участник: отвечает взаимным лайком
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     card_code: Mapped[str] = mapped_column(String(12), unique=True, index=True, default=random_code)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

@@ -52,6 +52,8 @@ export default function FeedPage() {
       const res = await sendLike(token, r.participant.id, action);
       setRecs((prev) => (prev ? prev.filter((x) => x.participant.id !== r.participant.id) : prev));
       if (res.matched) setMatched(res.match);
+      // следующая карточка — с самого верха (на мобильном кнопки внизу высокой карточки)
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
       setError(handleError(e));
     } finally {

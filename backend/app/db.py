@@ -29,6 +29,7 @@ def init_db(eng=None):
         conn.execute(text("ALTER TABLE events ADD COLUMN IF NOT EXISTS admin_token_hash VARCHAR(64)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_events_admin_token_hash ON events (admin_token_hash)"))
         conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS answers JSON NOT NULL DEFAULT '{}'"))
+        conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS is_bot BOOLEAN NOT NULL DEFAULT FALSE"))
         conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS card_code VARCHAR(12)"))
     # коды карт для участников, зарегистрированных до появления карт
     from .cardcode import random_code

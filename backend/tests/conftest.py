@@ -54,6 +54,9 @@ def client(test_engine):
     from app.deps import current_participant  # noqa: F401
 
     # lifespan вызывает init_db на боевом engine; в тестах не нужен
+    from app import ratelimit
+
+    ratelimit.reset()  # лимиты не текут между тестами
     c = TestClient(app, headers={"X-Platform-Key": PLATFORM_KEY})
     yield c
     app.dependency_overrides.clear()

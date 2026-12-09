@@ -218,7 +218,8 @@
 /* ---------- Матч ---------- */
 .sm-match {
   position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 30px;
-  background: rgba(4,6,12,0.6); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); animation: sm-fade 0.35s both;
+  /* почти непрозрачный фон: blur не срабатывает внутри родителей с filter/transform, текст карточки просвечивал */
+  background: rgba(4,6,12,0.92); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); animation: sm-fade 0.35s both;
   --a: var(--accent, #2f8cff); --a2: color-mix(in srgb, var(--a) 60%, #fff); --a3: color-mix(in oklab, var(--a) 50%, #8b5cff);
 }
 @keyframes sm-fade { from { opacity: 0; } }

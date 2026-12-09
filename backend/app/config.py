@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/.env — независимо от папки, из которой запущен сервер или скрипт
@@ -16,6 +17,15 @@ class Settings(BaseSettings):
     platform_key: str = ""
     # адрес веб-клиента для ссылок, которые печатает scripts/create_event.py
     web_url: str = "http://localhost:3000"
+
+    @field_validator("database_url")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        # Neon, Render и др. выдают postgres:// или postgresql:// — нам нужен драйвер psycopg 3
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
     @property
     def cors_list(self) -> list[str]:

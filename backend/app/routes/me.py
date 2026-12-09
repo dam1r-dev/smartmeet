@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_session
 from ..deps import current_participant
+from ..ratelimit import rate_limit
 from ..models import Event, Like, Participant
 from ..schemas import LikeIn, LikeOut, MatchOut, MeOut, Recommendation
 from ..service import contacts_of, event_config, event_out, mutual_matches, public, recommendations_for
@@ -32,7 +33,8 @@ def recommendations(
     return recommendations_for(people, idx[p.id], exclude, limit, cfg.weights.as_tuple(), cfg.scenario)
 
 
-@router.post("/likes", response_model=LikeOut, response_model_exclude_none=True)
+@router.post("/likes", response_model=LikeOut, response_model_exclude_none=True,
+             dependencies=[Depends(rate_limit("likes", 120, 60, by="token"))])
 def like(body: LikeIn, p: Participant = Depends(current_participant), db: Session = Depends(get_session)):
     target = db.get(Participant, body.target_id)
     if target is None:
@@ -50,6 +52,10 @@ def like(body: LikeIn, p: Participant = Depends(current_participant), db: Sessio
         db.add(Like(participant_id=p.id, target_id=target.id, action=body.action))
     db.commit()
     if body.action == "like":
+        if target.is_bot and not db.scalar(select(Like.id).where(Like.participant_id == target.id, Like.target_id == p.id)):
+            # демо-бот отвечает взаимностью, чтобы можно было показать момент обмена контактами
+            db.add(Like(participant_id=target.id, target_id=p.id, action="like"))
+            db.commit()
         back = db.scalar(select(Like).where(Like.participant_id == target.id, Like.target_id == p.id, Like.action == "like"))
         if back:
             return LikeOut(matched=True, match=MatchOut(participant=public(target), contacts=contacts_of(target)))
