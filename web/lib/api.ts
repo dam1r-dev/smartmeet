@@ -45,6 +45,7 @@ export interface Modules {
   telegram: boolean;
   sponsor_report: boolean;
   github: boolean;
+  public_participants: boolean;
 }
 
 export type Phase = "live" | "finished";
@@ -71,6 +72,13 @@ export interface CardDesign {
   layout: CardLayout;
 }
 
+export interface ProgramItem {
+  time: string;
+  title: string;
+  speaker: string | null;
+  note: string | null;
+}
+
 export interface EventConfig {
   card_design: CardDesign;
   phase: Phase;
@@ -79,6 +87,9 @@ export interface EventConfig {
   accent: string;
   logo: string | null;
   tagline: string | null;
+  date_text: string | null;
+  place: string | null;
+  program: ProgramItem[];
   scenario: Scenario;
   weights: Weights;
   goals: Goal[];
@@ -176,6 +187,20 @@ export interface Material {
   title: string;
   url: string;
   created_at: string;
+}
+
+export interface HubParticipant {
+  name: string;
+  role: string;
+  interests: string[];
+  card_code: string | null;
+}
+
+export interface HubData {
+  event: EventInfo;
+  participants_count: number;
+  participants: HubParticipant[] | null;
+  materials: Material[];
 }
 
 export type Relation = "anonymous" | "none" | "liked" | "matched" | "self";
@@ -405,6 +430,16 @@ function demoLoad(slug: string): DemoEventRec {
         ...DEFAULT_CONFIG,
         theme: "glass",
         tagline: "14 декабря · Алматы",
+        date_text: "14 декабря 2026, 10:00–18:00",
+        place: "Narxoz University, Алматы",
+        program: [
+          { time: "10:00", title: "Регистрация и welcome-кофе", speaker: null, note: "Получите бейдж и найдите команду" },
+          { time: "10:30", title: "Открытие: AI в Казахстане", speaker: "Кайрат, CTO", note: null },
+          { time: "11:15", title: "Воркшоп: RAG за 45 минут", speaker: "Тимур, ML-инженер", note: null },
+          { time: "12:30", title: "Старт хакатона, формирование команд", speaker: null, note: null },
+          { time: "17:00", title: "Питчи команд", speaker: null, note: null },
+          { time: "18:00", title: "Награждение и закрытие", speaker: null, note: null },
+        ],
         card_design: { ...DEFAULT_CARD_DESIGN, material: "holo", base: "#0d1b3a", title: "KazIT Meetup", subtitle: "Алматы · 14.12" },
         fields: [{ id: "track", label: "Трек", type: "select", options: ["AI", "FinTech", "Cloud"], required: true }],
       },
@@ -685,4 +720,30 @@ export async function listCards(slug: string): Promise<CardRow[]> {
     }));
   }
   return request<CardRow[]>(`/events/${encodeURIComponent(slug)}/cards`, { adminToken });
+}
+
+// ---- страница события (хаб) ----
+export async function getHub(slug: string): Promise<HubData> {
+  if (DEMO) {
+    await delay(300);
+    const event = demoEvent(slug);
+    const cfg = event.config;
+    const people: HubParticipant[] = [demoViewer, ...demoProfiles].map((p, i) => ({
+      name: p.name, role: p.role, interests: p.interests,
+      card_code: i === 0 ? DEMO_SELF_CODE : i === 1 ? DEMO_CARD_CODE : `DEMO${2025 + i - 1}`,
+    }));
+    const now = new Date().toISOString();
+    const photos: Material[] = [
+      { id: "hp1", kind: "photo", title: "Карта участника", url: "/demo/photo-card.png", created_at: now },
+      { id: "hp2", kind: "photo", title: "Лента знакомств", url: "/demo/photo-feed.png", created_at: now },
+    ];
+    return {
+      event,
+      participants_count: event.participants_count,
+      participants: cfg.modules.public_participants ? people : null,
+      materials: cfg.modules.materials ? [...photos, ...demoMaterials(slug).filter((m) => m.kind !== "photo")] : [],
+    };
+  }
+  const h = await request<HubData>(`/events/${encodeURIComponent(slug)}/hub`);
+  return { ...h, materials: h.materials ?? [], event: { ...h.event, config: withDefaults(h.event.config) } };
 }

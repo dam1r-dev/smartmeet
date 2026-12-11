@@ -36,6 +36,8 @@ class Modules(BaseModel):
     telegram: bool = False
     sponsor_report: bool = False
     github: bool = False
+    public_participants: bool = True  # список участников на публичной странице события
+
 
 
 class FormField(BaseModel):
@@ -99,6 +101,18 @@ class CardDesign(BaseModel):
         return v
 
 
+class ProgramItem(BaseModel):
+    time: str = Field(default="", max_length=20)
+    title: str = Field(min_length=1, max_length=140)
+    speaker: Optional[str] = Field(default=None, max_length=80)
+    note: Optional[str] = Field(default=None, max_length=200)
+
+    @field_validator("time", "title", "speaker", "note", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+
 class EventConfig(BaseModel):
     card_design: CardDesign = Field(default_factory=CardDesign)
     phase: Literal["live", "finished"] = "live"
@@ -107,6 +121,9 @@ class EventConfig(BaseModel):
     accent: str = "#2f8cff"
     logo: Optional[str] = Field(default=None, max_length=300_000)
     tagline: Optional[str] = Field(default=None, max_length=140)
+    date_text: Optional[str] = Field(default=None, max_length=80)
+    place: Optional[str] = Field(default=None, max_length=140)
+    program: list[ProgramItem] = Field(default_factory=list, max_length=40)
     scenario: Scenario = "conference"
     weights: Weights = Field(default_factory=Weights)
     goals: list[Goal] = Field(default_factory=lambda: list(ALL_GOALS))
@@ -354,6 +371,20 @@ class CardOut(BaseModel):
     contacts: Optional[Contacts] = None
     materials: list[MaterialOut] = Field(default_factory=list)
     matches: list[MatchOut] = Field(default_factory=list)
+
+
+class HubParticipant(BaseModel):
+    name: str
+    role: str
+    interests: list[str]
+    card_code: Optional[str] = None
+
+
+class HubOut(BaseModel):
+    event: EventOut
+    participants_count: int
+    participants: Optional[list[HubParticipant]] = None  # None, если организатор скрыл список
+    materials: list[MaterialOut] = Field(default_factory=list)
 
 
 class CardLink(BaseModel):

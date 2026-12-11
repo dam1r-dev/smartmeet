@@ -116,6 +116,28 @@ X-Participant-Token: <token>
 
 Карты участников (NFC/QR): `GET /cards/{code}`, `card_code` в `JoinOut`/`MeOut`, материалы и сертификат — см. [CARD.md](CARD.md).
 
+## Страница события (хаб)
+
+NFC-карта события открывает `/e/{slug}/hub`. Данные — публичный эндпоинт без авторизации (rate limit 600 запросов/мин с IP).
+
+### `GET /events/{slug}/hub`
+Ответ `200`:
+
+```json
+{
+  "event": { "id": "uuid", "slug": "demo", "name": "SmartMeet Demo", "participants_count": 30, "config": { "date_text": "14 декабря 2026, 10:00–18:00", "place": "Narxoz University, Алматы", "program": [{ "time": "10:00", "title": "Открытие", "speaker": "Кайрат", "note": null }] } },
+  "participants_count": 30,
+  "participants": [{ "name": "Алия", "role": "Data Scientist", "interests": ["ML"], "card_code": "ABCD2345" }],
+  "materials": [{ "id": "uuid", "kind": "photo", "title": "Фотоальбом", "url": "https://...", "created_at": "..." }]
+}
+```
+
+- `participants` — до 200 человек, новые сверху; `null`, если организатор выключил `config.modules.public_participants`. Контактов, ответов анкеты и токенов в ответе нет. `card_code` ведёт на публичную карту `/c/{code}`.
+- `materials` — пусто, если выключен модуль `materials`.
+- Неизвестный `slug` → `404`.
+
+Новые необязательные поля `config` (настраиваются через `PUT /events/{slug}`): `date_text` (до 80 символов), `place` (до 140), `program` (до 40 пунктов `{time ≤20, title 1..140, speaker ≤80, note ≤200}`), `modules.public_participants` (по умолчанию `true`).
+
 ## Telegram-уведомления о мэтчах
 
 `GET /me` дополнительно возвращает `telegram_link` (`https://t.me/<bot>?start=<код>` или `null`, если бот не настроен) и `telegram_connected` (участник уже привязал чат). Код в ссылке — отдельный одноразовый `tg_link_code`, не токен входа.

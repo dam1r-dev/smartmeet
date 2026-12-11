@@ -68,6 +68,18 @@ MATERIALS = [
 ]
 
 
+PROGRAM = [
+    {"time": "10:00", "title": "Регистрация и welcome-кофе", "note": "Получите бейдж и найдите свою команду"},
+    {"time": "10:30", "title": "Открытие: AI в Казахстане", "speaker": "Кайрат, CTO"},
+    {"time": "11:15", "title": "Воркшоп: RAG и поиск по документам за 45 минут", "speaker": "Тимур, ML-инженер"},
+    {"time": "12:30", "title": "Старт хакатона, формирование команд", "note": "Используйте SmartMeet, чтобы найти недостающих участников"},
+    {"time": "13:30", "title": "Обед и нетворкинг"},
+    {"time": "15:00", "title": "Менторские сессии", "speaker": "Диана, Staff Engineer", "note": "Запись у стойки организаторов"},
+    {"time": "17:00", "title": "Питчи команд и работа жюри"},
+    {"time": "18:00", "title": "Награждение и закрытие"},
+]
+
+
 def _track(interests: list[str]) -> str:
     for t in ("AI", "FinTech", "EdTech"):
         if t in interests:
@@ -88,7 +100,8 @@ def main():
             db.commit()
         admin_token = os.environ.get("DEMO_ADMIN_TOKEN", "demo-admin")
         cfg = normalize_config(EventConfig(
-            tagline="AI Hackathon Almaty · 14 декабря", scenario="hackathon",
+            tagline="AI Hackathon Almaty · 14 декабря",
+            date_text="14 декабря 2026, 10:00–18:00", place="Narxoz University, Алматы", program=PROGRAM, scenario="hackathon",
             card_design={"material": "holo", "base": "#0d1b3a", "title": "AI Hackathon", "subtitle": "Almaty · 14.12"},
             fields=[{"id": "track", "label": "Трек", "type": "select", "options": TRACKS, "required": False}],
         ))

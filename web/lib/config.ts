@@ -39,7 +39,7 @@ export const PRESETS: Record<PresetScenario, { title: string; hint: string; weig
   },
 };
 
-export const DEFAULT_MODULES: Modules = { badge: true, materials: true, telegram: false, sponsor_report: false, github: false };
+export const DEFAULT_MODULES: Modules = { badge: true, materials: true, telegram: false, sponsor_report: false, github: false, public_participants: true };
 
 export const DEFAULT_CERTIFICATE = { enabled: true, title: "Сертификат участника", signer: "Оргкомитет" };
 
@@ -111,6 +111,9 @@ export const DEFAULT_CONFIG: EventConfig = {
   accent: "#2f8cff",
   logo: null,
   tagline: null,
+  date_text: null,
+  place: null,
+  program: [],
   scenario: "conference",
   weights: { ...PRESETS.conference.weights },
   goals: [...ALL_GOALS],
@@ -135,6 +138,9 @@ export function withDefaults(c?: Partial<EventConfig> | null): EventConfig {
     accent: c?.accent && /^#[0-9a-fA-F]{6}$/.test(c.accent) ? c.accent : d.accent,
     logo: c?.logo ?? null,
     tagline: c?.tagline ?? null,
+    date_text: c?.date_text ?? null,
+    place: c?.place ?? null,
+    program: (c?.program ?? []).map((i) => ({ time: i.time ?? "", title: i.title ?? "", speaker: i.speaker ?? null, note: i.note ?? null })),
     scenario: c?.scenario ?? d.scenario,
     weights: { ...d.weights, ...(c?.weights ?? {}) },
     goals: c?.goals && c.goals.length ? c.goals : [...d.goals],
@@ -164,6 +170,16 @@ export function validateConfig(c: EventConfig): string[] {
   if (!/^#[0-9a-fA-F]{6}$/.test(c.accent)) errs.push("Акцентный цвет должен быть в формате #RRGGBB");
   if (c.logo && c.logo.length > 300000) errs.push("Логотип слишком большой, загрузите файл поменьше");
   if (c.tagline && c.tagline.length > 140) errs.push("Подпись: не более 140 символов");
+  if (c.date_text && c.date_text.length > 80) errs.push("Дата: не более 80 символов");
+  if (c.place && c.place.length > 140) errs.push("Место: не более 140 символов");
+  if (c.program.length > 40) errs.push("В программе может быть не более 40 пунктов");
+  c.program.forEach((it, i) => {
+    const t = it.title.trim();
+    if (t.length < 1 || t.length > 140) errs.push(`Программа, пункт ${i + 1}: название от 1 до 140 символов`);
+    if (it.time.length > 20) errs.push(`Программа, пункт ${i + 1}: время не более 20 символов`);
+    if ((it.speaker ?? "").length > 80) errs.push(`Программа, пункт ${i + 1}: спикер не более 80 символов`);
+    if ((it.note ?? "").length > 200) errs.push(`Программа, пункт ${i + 1}: заметка не более 200 символов`);
+  });
   if (c.goals.length < 1) errs.push("Выберите хотя бы одну цель участников");
   if (c.scenario === "custom" && weightSum(c.weights) <= 0) errs.push("Хотя бы один вес должен быть больше нуля");
   errs.push(...validateCardDesign(c.card_design));

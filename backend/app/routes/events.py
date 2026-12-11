@@ -13,7 +13,7 @@ from ..ratelimit import rate_limit
 from ..cardcode import random_code
 from ..models import Event, Like, Material, Participant
 from ..schemas import (AdminOut, AdminParticipant, AdminStats, CardLink, EventConfig, EventCreate, EventCreated,
-                       EventOut, EventUpdate, JoinOut, MaterialIn, MaterialOut, ParticipantCreate, PreviewIn,
+                       EventOut, EventUpdate, HubOut, HubParticipant, JoinOut, MaterialIn, MaterialOut, ParticipantCreate, PreviewIn,
                        PreviewOut, normalize_config)
 from ..service import (compute_vectors, contacts_of, event_config, event_out, public,
                        recommendations_for)
@@ -131,6 +131,28 @@ def delete_material(material_id: uuid.UUID, e: Event = Depends(admin_event), db:
         raise HTTPException(404, "material not found")
     db.delete(m)
     db.commit()
+
+
+MAX_HUB_PARTICIPANTS = 200
+
+
+@router.get("/events/{slug}/hub", response_model=HubOut, dependencies=[Depends(rate_limit("hub", 600, 60))])
+def event_hub(slug: str, db: Session = Depends(get_session)):
+    """Публичная страница события (NFC-карта события): инфо, программа, участники, материалы. Без контактов."""
+    e = _get_event(db, slug)
+    out = event_out(db, e)
+    cfg = out.config
+    people = None
+    if cfg.modules.public_participants:
+        rows = db.scalars(select(Participant).where(Participant.event_id == e.id)
+                          .order_by(Participant.created_at.desc(), Participant.id).limit(MAX_HUB_PARTICIPANTS))
+        people = [HubParticipant(name=p.name, role=p.role, interests=list(p.interests or [])[:5],
+                                 card_code=p.card_code) for p in rows]
+    mats = []
+    if cfg.modules.materials:
+        mats = list(db.scalars(select(Material).where(Material.event_id == e.id)
+                               .order_by(Material.created_at.desc(), Material.id)))
+    return HubOut(event=out, participants_count=out.participants_count, participants=people, materials=mats)
 
 
 @router.get("/events/{slug}/cards", response_model=list[CardLink])

@@ -158,6 +158,7 @@ export default function EventPage() {
         <h1 className="glow-text mt-1 font-display text-3xl font-bold leading-tight">{event.name}</h1>
         {event.config.tagline && <p className="mt-2 text-sm text-ink2">{event.config.tagline}</p>}
         <p className="mt-2 text-sm text-ink3">Участников: {event.participants_count}</p>
+        <Link href={`/e/${slug}/hub`} className="mt-2 inline-block text-sm text-cyan hover:underline">О событии и программа</Link>
       </header>
 
       <form onSubmit={submit} className="neon-card space-y-4 p-5" noValidate>

@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, addMaterial, deleteMaterial, listCards, listMaterials } from "@/lib/api";
 import type { CardDesign, CardFont, CardLayout, CardMaterial, EventConfig, FormField, Goal, Material, MaterialKind, Scenario, Theme } from "@/lib/api";
+import { copyText } from "@/lib/clipboard";
+import { useOrigin } from "@/lib/useOrigin";
+import type { ProgramItem } from "@/lib/api";
 import { MATERIAL_KINDS, MATERIAL_LABEL, MaterialIcon } from "@/components/MaterialIcon";
 import {
   ACCENT_SWATCHES, ALL_GOALS, CARD_FONTS, CARD_FONT_LABEL, CARD_LAYOUTS, CARD_LAYOUT_LABEL, CARD_MATERIALS, CARD_MATERIAL_LABEL, CARD_MATERIAL_SWATCH,
@@ -794,6 +797,85 @@ export function CardsSection({ slug, cfg, patch, onAuthError }: { slug: string; 
           </button>
           {csvMsg && <p role="status" className="basis-full text-xs text-[#9db2dd]">{csvMsg}</p>}
         </div>
+      </div>
+    </Card>
+  );
+}
+
+/* ---------- О событии (страница события по NFC) ---------- */
+const MAX_PROGRAM = 40;
+
+export function AboutSection({ slug, cfg, patch }: { slug: string; cfg: EventConfig; patch: Patch }) {
+  const origin = useOrigin();
+  const [copied, setCopied] = useState(false);
+  const hubUrl = `${origin}/e/${slug}/hub`;
+  const program = cfg.program;
+  const setItem = (i: number, p: Partial<ProgramItem>) => patch({ program: program.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+  const orNull = (v: string) => (v.trim() ? v : null);
+
+  async function copy() {
+    if (await copyText(hubUrl)) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    }
+  }
+
+  return (
+    <Card icon={Icons.list} title="О событии" hint="Дата, место и программа показываются на публичной странице события.">
+      <div className="rounded-2xl border border-[#2f8cff]/25 bg-[#2f8cff]/5 p-4">
+        <Sub>Ссылка для NFC-карт события</Sub>
+        <div className="flex flex-wrap items-center gap-2">
+          <code className="min-w-0 flex-1 truncate rounded-lg bg-black/30 px-2.5 py-2 text-xs text-[#9db2dd]">{hubUrl}</code>
+          <button type="button" onClick={copy} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-[#c3cde2] transition hover:border-white/30 hover:text-white">
+            {Icons.copy}{copied ? "Скопировано" : "Копировать"}
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-[#7d8bab]">Эту ссылку запишите на NFC-карты события: по касанию откроется страница события, а не профиль участника.</p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor="ev-date" className="mb-1.5 block text-sm text-[#c3cde2]">Дата и время</label>
+          <input id="ev-date" className={inputCls} maxLength={80} placeholder="14 декабря 2026, 10:00–18:00" value={cfg.date_text ?? ""} onChange={(e) => patch({ date_text: orNull(e.target.value) })} />
+        </div>
+        <div>
+          <label htmlFor="ev-place" className="mb-1.5 block text-sm text-[#c3cde2]">Место</label>
+          <input id="ev-place" className={inputCls} maxLength={140} placeholder="Narxoz University, Алматы" value={cfg.place ?? ""} onChange={(e) => patch({ place: orNull(e.target.value) })} />
+        </div>
+      </div>
+
+      <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-black/20 px-4 py-3.5">
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-medium">Показывать список участников</div>
+          <div className="text-xs text-[#7d8bab]">Имя и роль участников видны всем, кто открыл страницу события. Контакты не показываются никогда.</div>
+        </div>
+        <Switch checked={cfg.modules.public_participants} onChange={(v) => patch({ modules: { ...cfg.modules, public_participants: v } })} label="Показывать список участников" />
+      </div>
+
+      <div>
+        <Sub>Программа</Sub>
+        {program.length === 0 && <p className="rounded-2xl border border-dashed border-white/15 p-4 text-center text-sm text-[#7d8bab]">Программа пуста, раздел на странице события скрыт.</p>}
+        <ul className="space-y-3">
+          {program.map((it, i) => (
+            <li key={i} className="space-y-2 rounded-2xl border border-white/10 bg-black/20 p-3">
+              <div className="flex items-center gap-2">
+                <input aria-label={`Пункт ${i + 1}: время`} className={`${inputCls} !w-28 shrink-0`} maxLength={20} placeholder="10:00" value={it.time} onChange={(e) => setItem(i, { time: e.target.value })} />
+                <input aria-label={`Пункт ${i + 1}: название`} className={inputCls} maxLength={140} placeholder="Название" value={it.title} onChange={(e) => setItem(i, { title: e.target.value })} />
+                <button type="button" aria-label={`Удалить пункт ${i + 1}`} onClick={() => patch({ program: program.filter((_, j) => j !== i) })} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#ff8a96] transition hover:bg-[#ff4d4f]/10">✕</button>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input aria-label={`Пункт ${i + 1}: спикер`} className={inputCls} maxLength={80} placeholder="Спикер (необязательно)" value={it.speaker ?? ""} onChange={(e) => setItem(i, { speaker: orNull(e.target.value) })} />
+                <input aria-label={`Пункт ${i + 1}: заметка`} className={inputCls} maxLength={200} placeholder="Заметка (необязательно)" value={it.note ?? ""} onChange={(e) => setItem(i, { note: orNull(e.target.value) })} />
+              </div>
+            </li>
+          ))}
+        </ul>
+        <button
+          type="button" disabled={program.length >= MAX_PROGRAM} onClick={() => patch({ program: [...program, { time: "", title: "", speaker: null, note: null }] })}
+          className="mt-3 w-full rounded-2xl border border-dashed border-white/20 py-3 text-sm font-medium text-[#9db2dd] transition hover:border-[#2f8cff] hover:bg-[#2f8cff]/5 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          + Добавить пункт <span className="text-[#566380]">({program.length}/{MAX_PROGRAM})</span>
+        </button>
       </div>
     </Card>
   );
