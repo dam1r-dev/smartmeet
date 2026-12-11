@@ -16,9 +16,9 @@ services:
       - key: EMBEDDER
         value: hash             # e5 не влезает в 512 МБ бесплатного тарифа
       - key: CORS_ORIGINS
-        value: https://dam1r-dev.github.io,http://localhost:3000
+        value: https://dam1r-dev.github.io,https://smartmeet-navy.vercel.app,http://localhost:3000
       - key: WEB_URL
-        value: http://localhost:3000
+        value: https://smartmeet-navy.vercel.app
       - key: DATABASE_URL
         sync: false
       - key: PLATFORM_KEY
