@@ -282,6 +282,8 @@ class MeOut(BaseModel):
     contacts: Contacts
     event: EventOut
     card_code: str
+    telegram_link: Optional[str] = None
+    telegram_connected: bool = False
 
 
 class Breakdown(BaseModel):

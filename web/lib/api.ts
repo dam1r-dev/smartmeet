@@ -164,6 +164,8 @@ export interface MeResponse {
   contacts: Contacts;
   event: EventInfo;
   card_code: string;
+  telegram_link?: string | null;
+  telegram_connected?: boolean;
 }
 
 export type MaterialKind = "photo" | "video" | "slides" | "link";
@@ -614,6 +616,16 @@ export async function getCard(code: string): Promise<CardOut> {
   }
   try { localStorage.setItem(cardSlugKey(code), card.event.slug); } catch {}
   return { ...card, materials: card.materials ?? [], matches: card.matches ?? [], event: { ...card.event, config: withDefaults(card.event.config) } };
+}
+
+/** Профиль текущего участника (для Telegram-подключения); в демо ссылки на бота нет. */
+export async function getMe(token: string): Promise<MeResponse | null> {
+  if (DEMO) return null;
+  try {
+    return await request<MeResponse>("/me", { token });
+  } catch {
+    return null;
+  }
 }
 
 /** Код карты текущего участника: из localStorage или через /me. */

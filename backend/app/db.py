@@ -31,6 +31,10 @@ def init_db(eng=None):
         conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS answers JSON NOT NULL DEFAULT '{}'"))
         conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS is_bot BOOLEAN NOT NULL DEFAULT FALSE"))
         conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS card_code VARCHAR(12)"))
+        conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS tg_chat_id BIGINT"))
+        conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS tg_link_code VARCHAR(24)"))
+        conn.execute(text("UPDATE participants SET tg_link_code = substr(md5(random()::text || id::text), 1, 16) WHERE tg_link_code IS NULL"))
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_participants_tg_link_code ON participants (tg_link_code)"))
     # коды карт для участников, зарегистрированных до появления карт
     from .cardcode import random_code
 

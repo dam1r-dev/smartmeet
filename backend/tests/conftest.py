@@ -3,6 +3,9 @@ import os
 # тесты детерминированы и не качают модель, даже если в .env стоит EMBEDDER=e5
 os.environ["EMBEDDER"] = "hash"
 os.environ["PLATFORM_KEY"] = PLATFORM_KEY = "test-platform-key"
+# тесты не должны зависеть от локального бота в backend/.env
+for _k in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_BOT_USERNAME", "TELEGRAM_WEBHOOK_SECRET"):
+    os.environ[_k] = ""
 
 import pytest  # noqa: E402
 from sqlalchemy import create_engine, text

@@ -69,3 +69,16 @@ uvicorn app.main:app --reload
 - `app/matching/explain.py` — шаблонный `Explainer` (без контактов)
 - `app/routes/` — эндпоинты; `app/models.py`, `app/schemas.py`
 - Мэтч вычисляется из взаимных `like`; время мэтча = время более позднего лайка.
+
+## 7. Telegram-бот (уведомления о мэтчах)
+
+1. В Telegram напишите @BotFather → `/newbot` → получите токен и username бота.
+2. Задайте переменные (`backend/.env` или Render): `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` (без @), `TELEGRAM_WEBHOOK_SECRET` (любая случайная строка).
+3. Зарегистрируйте вебхук (нужен публичный https-адрес API):
+
+```powershell
+python -m scripts.set_telegram_webhook https://<api-host>
+python -m scripts.set_telegram_webhook --info   # проверить текущий вебхук
+```
+
+Без токена и username бот выключен: `/me` отдаёт `telegram_link: null`, UI кнопку не показывает.

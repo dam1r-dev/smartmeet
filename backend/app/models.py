@@ -1,8 +1,9 @@
+import secrets
 import uuid
 from datetime import datetime, timezone
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .cardcode import random_code
@@ -41,6 +42,9 @@ class Participant(Base):
     is_bot: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # демо-участник: отвечает взаимным лайком
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     card_code: Mapped[str] = mapped_column(String(12), unique=True, index=True, default=random_code)
+    # Telegram: chat_id после /start <код>; tg_link_code — одноразовая ссылка привязки (не токен входа)
+    tg_chat_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    tg_link_code: Mapped[str | None] = mapped_column(String(24), unique=True, index=True, default=lambda: secrets.token_urlsafe(12))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     offer_vec = mapped_column(Vector(DIM))
     seek_vec = mapped_column(Vector(DIM))

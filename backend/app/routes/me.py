@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import telegram as tg
 from ..db import get_session
 from ..deps import current_participant
 from ..ratelimit import rate_limit
@@ -15,7 +16,8 @@ router = APIRouter()
 @router.get("/me", response_model=MeOut)
 def me(p: Participant = Depends(current_participant), db: Session = Depends(get_session)):
     ev = db.get(Event, p.event_id)
-    return MeOut(participant=public(p), contacts=contacts_of(p), event=event_out(db, ev), card_code=p.card_code)
+    return MeOut(participant=public(p), contacts=contacts_of(p), event=event_out(db, ev), card_code=p.card_code,
+                 telegram_link=tg.deep_link(p), telegram_connected=p.tg_chat_id is not None)
 
 
 @router.get("/recommendations", response_model=list[Recommendation])
@@ -35,7 +37,7 @@ def recommendations(
 
 @router.post("/likes", response_model=LikeOut, response_model_exclude_none=True,
              dependencies=[Depends(rate_limit("likes", 120, 60, by="token"))])
-def like(body: LikeIn, p: Participant = Depends(current_participant), db: Session = Depends(get_session)):
+def like(body: LikeIn, bg: BackgroundTasks, p: Participant = Depends(current_participant), db: Session = Depends(get_session)):
     target = db.get(Participant, body.target_id)
     if target is None:
         raise HTTPException(404, "target not found")
@@ -58,6 +60,10 @@ def like(body: LikeIn, p: Participant = Depends(current_participant), db: Sessio
             db.commit()
         back = db.scalar(select(Like).where(Like.participant_id == target.id, Like.target_id == p.id, Like.action == "like"))
         if back:
+            if target.tg_chat_id and not target.is_bot:
+                # цель получает контакты инициатора; инициатор видит мэтч на экране
+                ev = db.get(Event, p.event_id)
+                bg.add_task(tg.notify_match, target.tg_chat_id, ev.name, ev.slug, p.name, p.role, contacts_of(p).model_dump())
             return LikeOut(matched=True, match=MatchOut(participant=public(target), contacts=contacts_of(target)))
     return LikeOut(matched=False)
 

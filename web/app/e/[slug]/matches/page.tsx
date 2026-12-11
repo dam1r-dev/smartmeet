@@ -1,14 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { getMatches, type Match } from "@/lib/api";
+import { getMatches, getMe, type MeResponse, type Match } from "@/lib/api";
 import { useSession } from "@/lib/useSession";
+import { TelegramConnect } from "@/components/TelegramConnect";
 import { Chip, ContactLinks, ErrorBox, Logo, PersonHeader, Spinner } from "@/components/ui";
 
 export default function MatchesPage() {
   const { slug, token, handleError } = useSession();
   const [matches, setMatches] = useState<Match[] | null>(null);
   const [error, setError] = useState("");
+  const [me, setMe] = useState<MeResponse | null>(null);
 
   const load = useCallback(() => {
     if (!token) return;
@@ -24,6 +26,10 @@ export default function MatchesPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (token) getMe(token).then(setMe);
+  }, [token]);
+
   return (
     <div className="space-y-4 pb-8">
       <header className="flex items-center justify-between pt-1">
@@ -36,6 +42,8 @@ export default function MatchesPage() {
         <h1 className="font-display text-2xl font-semibold">Взаимные мэтчи</h1>
         <p className="text-sm text-ink3">Люди, которым вы тоже интересны</p>
       </div>
+
+      <TelegramConnect me={me} />
 
       {error && <ErrorBox message={error} onRetry={load} />}
       {!error && matches === null && <Spinner />}

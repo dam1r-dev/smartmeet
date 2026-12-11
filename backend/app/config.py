@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     platform_key: str = ""
     # адрес веб-клиента для ссылок, которые печатает scripts/create_event.py
     web_url: str = "http://localhost:3000"
+    # Telegram-бот уведомлений о мэтчах: включён, только если заданы токен и username
+    telegram_bot_token: str = ""
+    telegram_bot_username: str = ""  # без @
+    telegram_webhook_secret: str = ""
 
     @field_validator("database_url")
     @classmethod

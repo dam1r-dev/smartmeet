@@ -1,0 +1,31 @@
+# Render Blueprint: бесплатный бэкенд SmartMeet (FastAPI) + внешняя база Neon.
+# Секреты (DATABASE_URL, PLATFORM_KEY) вводятся в панели Render при создании, в репозиторий не попадают.
+services:
+  - type: web
+    name: smartmeet-api
+    runtime: python
+    plan: free
+    region: virginia            # рядом с Neon (AWS US East 1)
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: EMBEDDER
+        value: hash             # e5 не влезает в 512 МБ бесплатного тарифа
+      - key: CORS_ORIGINS
+        value: https://dam1r-dev.github.io,http://localhost:3000
+      - key: WEB_URL
+        value: http://localhost:3000
+      - key: DATABASE_URL
+        sync: false
+      - key: PLATFORM_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false

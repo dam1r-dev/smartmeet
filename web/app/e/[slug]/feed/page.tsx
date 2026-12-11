@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { getEvent, getMyCardCode, getRecommendations, sendLike, type EventInfo, type Match, type Recommendation } from "@/lib/api";
+import { getEvent, getMe, getMyCardCode, getRecommendations, sendLike, type EventInfo, type MeResponse, type Match, type Recommendation } from "@/lib/api";
 import { useSession } from "@/lib/useSession";
 import { ErrorBox, Spinner } from "@/components/ui";
 import { FeedCard, FeedScreen } from "@/components/FeedCard";
 import { MatchOverlay } from "@/components/MatchOverlay";
+import { TelegramConnect } from "@/components/TelegramConnect";
 import { ThemeScope } from "@/components/ThemeScope";
 import { DEFAULT_CONFIG } from "@/lib/config";
 
@@ -18,6 +19,7 @@ export default function FeedPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [matched, setMatched] = useState<Match | null>(null);
   const [cardCode, setCardCode] = useState<string | null>(null);
+  const [me, setMe] = useState<MeResponse | null>(null);
 
   const load = useCallback(() => {
     if (!token) return;
@@ -40,6 +42,10 @@ export default function FeedPage() {
     if (!token) return;
     getMyCardCode(slug, token).then(setCardCode).catch(() => {});
   }, [slug, token]);
+
+  useEffect(() => {
+    if (token) getMe(token).then(setMe);
+  }, [token]);
 
   useEffect(() => {
     getEvent(slug).then(setEvent).catch(() => {});
@@ -84,6 +90,7 @@ export default function FeedPage() {
               </Link>
             </div>
           )}
+          <TelegramConnect me={me} variant="onTheme" />
           {error && (
             <div className="px-4">
               <ErrorBox message={error} onRetry={load} />
