@@ -103,3 +103,33 @@ def test_me_telegram_fields(client, bot, monkeypatch):
     assert me["telegram_link"].startswith("https://t.me/smartmeet_bot?start=") and me["telegram_connected"] is False
     monkeypatch.setattr(settings, "telegram_bot_token", "")
     assert client.get("/me", headers=ha).json()["telegram_link"] is None
+
+
+def test_webhook_503_without_secret(client, bot, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "telegram_webhook_secret", "")
+    assert start(client, "/start x", headers={}).status_code == 503
+
+
+def test_link_code_rotates_after_bind(client, bot):
+    _, ha, _, _ = setup(client)
+    old = link_code(client, ha)
+    start(client, f"/start {old}", chat_id=111)
+    assert client.get("/me", headers=ha).json()["telegram_connected"] is True
+    assert link_code(client, ha) != old
+    start(client, f"/start {old}", chat_id=999)  # старая ссылка не перепривязывает
+    assert "устарела" in bot[-1][1]
+
+
+def test_telegram_disconnect(client, bot):
+    _, ha, _, hb = setup(client)
+    old = link_code(client, ha)
+    start(client, f"/start {old}", chat_id=111)
+    bound = link_code(client, ha)
+    assert client.post("/me/telegram/disconnect").status_code == 401
+    assert client.post("/me/telegram/disconnect", headers=ha).status_code == 204
+    me = client.get("/me", headers=ha).json()
+    assert me["telegram_connected"] is False and link_code(client, ha) not in (old, bound)
+    start(client, f"/start {bound}", chat_id=222)  # прежняя ссылка мертва
+    assert client.get("/me", headers=ha).json()["telegram_connected"] is False

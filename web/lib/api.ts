@@ -267,6 +267,10 @@ export interface HubParticipant {
   role: string;
   interests: string[];
   card_code: string | null;
+  avatar_url?: string | null;
+  goal?: Goal | null;
+  goal_text?: string | null;
+  level?: string | null;
 }
 
 export interface Photo {
@@ -889,6 +893,16 @@ export async function listCards(slug: string): Promise<CardRow[]> {
   return request<CardRow[]>(`/events/${encodeURIComponent(slug)}/cards`, { adminToken });
 }
 
+export async function deleteParticipant(slug: string, id: string): Promise<void> {
+  const adminToken = getAdminToken(slug);
+  if (DEMO) {
+    await delay(200);
+    demoCheckAdmin(slug, adminToken);
+    return;
+  }
+  await request<void>(`/events/${encodeURIComponent(slug)}/participants/${encodeURIComponent(id)}`, { method: "DELETE", adminToken });
+}
+
 // ---- страница события (хаб) ----
 /** Адрес картинки галереи: data:/https — как есть, относительный путь — с базой API. */
 export function photoSrc(url: string): string {
@@ -1073,6 +1087,11 @@ export async function checkin(token: string, zoneId: string | null, slug?: strin
 export async function setMapVisibility(token: string, visible: boolean, slug?: string): Promise<MapState> {
   if (DEMO) { const st = { ...demoMapState(slug ?? ""), visible }; demoMapSave(slug ?? "", st); return st; }
   return request<MapState>("/me/map-visibility", { method: "POST", body: { visible }, token });
+}
+
+export async function disconnectTelegram(token: string): Promise<void> {
+  if (DEMO) return;
+  await request<void>("/me/telegram/disconnect", { method: "POST", token });
 }
 
 export async function getActivity(token: string): Promise<Activity> {

@@ -8,7 +8,7 @@ import {
 } from "@/lib/api";
 import { validateConfig, withDefaults } from "@/lib/config";
 import { Logo } from "@/components/ui";
-import { AboutSection, AppearanceSection, CardDesignSection, CardsSection, FieldsSection, GallerySection, GoalsSection, Icons, ModulesSection, ScenarioSection, WinnersSection, inputCls } from "@/components/admin/Sections";
+import { AboutSection, AppearanceSection, CardDesignSection, CardsSection, FieldsSection, GallerySection, GoalsSection, Icons, ModulesSection, ParticipantsSection, ScenarioSection, WinnersSection, inputCls } from "@/components/admin/Sections";
 import { PreviewPanel } from "@/components/admin/Preview";
 import { HubBuilderSection, HubPagePreview, HubStyleSection } from "@/components/admin/HubBuilder";
 import { MapEditor } from "@/components/admin/MapEditor";
@@ -222,7 +222,7 @@ export default function AdminPage() {
               <button type="button" onClick={copyLink} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1 text-xs text-[#c3cde2] transition hover:border-white/30 hover:text-white">
                 {Icons.copy}{copied ? "Скопировано" : "Копировать"}
               </button>
-              <Link href={`/e/${slug}`} target="_blank" className="shrink-0 text-xs text-[#7db6ff] hover:underline">Открыть ↗</Link>
+              <Link href={`/e/${slug}`} target="_blank" rel="noopener noreferrer" className="shrink-0 text-xs text-[#7db6ff] hover:underline">Открыть ↗</Link>
             </div>
           </div>
           <div className="flex gap-2.5">
@@ -268,6 +268,7 @@ export default function AdminPage() {
           <FieldsSection cfg={draft} patch={patch} lockedIds={lockedIds} />
           <ModulesSection cfg={draft} patch={patch} />
           <CardsSection slug={slug} cfg={draft} patch={patch} onAuthError={onAuthError} />
+          <ParticipantsSection slug={slug} onAuthError={onAuthError} />
         </div>
         <aside className="min-w-0 lg:sticky lg:top-4" aria-label="Живое превью">
           <div role="tablist" aria-label="Превью" className="mb-3 flex gap-1 rounded-xl border border-white/10 bg-black/20 p-1">

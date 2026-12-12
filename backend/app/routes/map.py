@@ -175,14 +175,18 @@ def _fresh_cutoff() -> datetime:
     return datetime.now(timezone.utc) - CHECKIN_TTL
 
 
-def build_map(db: Session, e: Event) -> MapOut:
+def build_map(db: Session, e: Event, admin: bool = False) -> MapOut:
+    """Публичная карта. admin=True (ответ организатору на его правки) показывает узлы всегда."""
     row = _map_row(db, e)
     zones = _zones_of(row)
     zone_ids = {z.id for z in zones}
     show_matches = True if row is None else row.show_matches
+    enabled = True if row is None else row.enabled
+    # публично узлы и рёбра отдаём, только если карта включена и список участников события не скрыт организатором
+    expose = admin or (enabled and service.event_config(e).modules.public_participants)
     people = list(db.scalars(
         select(Participant).where(Participant.event_id == e.id, Participant.map_visible.is_(True))
-        .order_by(Participant.created_at, Participant.id).limit(MAX_NODES)))
+        .order_by(Participant.created_at, Participant.id).limit(MAX_NODES))) if expose else []
     ids = {p.id for p in people}
     where: dict[uuid.UUID, str] = {}
     for c in db.scalars(select(Checkin).where(Checkin.event_id == e.id, Checkin.updated_at >= _fresh_cutoff())):
@@ -207,7 +211,7 @@ def build_map(db: Session, e: Event) -> MapOut:
         ).all()
         edges = [MapEdge(a=r[0], b=r[1]) for r in rows]
     total = db.scalar(select(func.count()).select_from(Participant).where(Participant.event_id == e.id)) or 0
-    return MapOut(enabled=True if row is None else row.enabled, plan_url=_plan_url(db, e), zones=zones,
+    return MapOut(enabled=enabled, plan_url=_plan_url(db, e), zones=zones,
                   show_matches=show_matches, nodes=nodes, edges=edges, counts=counts, total=total, updated_at=now())
 
 
@@ -249,7 +253,7 @@ def put_map(body: MapUpdate, e: Event = Depends(admin_event), db: Session = Depe
         row.enabled = body.enabled
     row.updated_at = now()
     db.commit()
-    return build_map(db, e)
+    return build_map(db, e, admin=True)
 
 
 @router.put("/events/{slug}/map/plan", response_model=MapOut, dependencies=[Depends(rate_limit("map_plan_up", 20, 60))])
@@ -273,7 +277,7 @@ def put_plan(body: PlanIn, e: Event = Depends(admin_event), db: Session = Depend
     else:
         pl.content_type, pl.data, pl.width, pl.height, pl.updated_at = ctype, raw, w, h, now()
     db.commit()
-    return build_map(db, e)
+    return build_map(db, e, admin=True)
 
 
 @router.delete("/events/{slug}/map/plan", status_code=204)
@@ -316,7 +320,7 @@ def checkin(body: CheckinIn, p: Participant = Depends(current_participant), db: 
     return MapState(zone_id=body.zone_id, visible=p.map_visible)
 
 
-@router.get("/me/map-state", response_model=MapState)
+@router.get("/me/map-state", response_model=MapState, dependencies=[Depends(rate_limit("map_state", 240, 60, by="token"))])
 def map_state(p: Participant = Depends(current_participant), db: Session = Depends(get_session)):
     row = _map_row(db, db.get(Event, p.event_id))
     zone_ids = {z.id for z in _zones_of(row)}
@@ -417,6 +421,6 @@ def my_activity(p: Participant = Depends(current_participant), db: Session = Dep
     return ActivityOut(score=mine[1], rank=rank, total=len(ranked) if not p.is_bot else len(ranked) + 1, breakdown=mine[2])
 
 
-@router.get("/events/{slug}/activity/top", response_model=list[TopRow])
+@router.get("/events/{slug}/activity/top", response_model=list[TopRow], dependencies=[Depends(rate_limit("admin_get", 120, 60))])
 def activity_top(e: Event = Depends(admin_event), db: Session = Depends(get_session)):
     return [TopRow(name=r[0].name, score=r[1]) for r in _ranked(activity_rows(db, e.id))[:10]]

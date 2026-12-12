@@ -360,7 +360,10 @@ export default function HubPage() {
                 <Link href={`/e/${slug}`} className="btn-ghost block w-full rounded-xl py-3 text-center text-sm">Найти знакомства на событии</Link>
               </>
             ) : (
-              <Link href={`/e/${slug}`} className="btn-accent block w-full rounded-xl py-3.5 text-center text-base">Найти знакомства на событии</Link>
+              <>
+                <Link href={`/e/${slug}`} className="btn-accent block w-full rounded-xl py-3.5 text-center text-base">Найти знакомства на событии</Link>
+                <Link href={`/e/${slug}/browse`} className="btn-ghost block w-full rounded-xl py-3 text-center text-sm">👀 Сначала посмотреть участников</Link>
+              </>
             )}
             {!finished && <p className="px-2 text-center text-[11px] leading-snug text-ink3">{ACTIVITY_RULES}</p>}
           </div>

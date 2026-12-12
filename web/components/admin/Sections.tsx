@@ -1,8 +1,8 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, MAX_PHOTOS, addMaterial, deleteMaterial, deletePhoto, listCards, listMaterials, listPhotos, patchPhoto, photoSrc, uploadPhoto } from "@/lib/api";
-import type { Photo, Winner, CardDesign, CardFont, CardLayout, CardMaterial, EventConfig, FormField, Goal, Material, MaterialKind, Scenario, Theme } from "@/lib/api";
+import { ApiError, MAX_PHOTOS, addMaterial, deleteMaterial, deleteParticipant, deletePhoto, listCards, listMaterials, listPhotos, patchPhoto, photoSrc, uploadPhoto } from "@/lib/api";
+import type { CardRow, Photo, Winner, CardDesign, CardFont, CardLayout, CardMaterial, EventConfig, FormField, Goal, Material, MaterialKind, Scenario, Theme } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { useOrigin } from "@/lib/useOrigin";
 import type { ProgramItem } from "@/lib/api";
@@ -1057,6 +1057,63 @@ export function WinnersSection({ cfg, patch }: { cfg: EventConfig; patch: Patch 
       >
         + Добавить победителя <span className="text-[#566380]">({winners.length}/3)</span>
       </button>
+    </Card>
+  );
+}
+
+
+/** Модерация: список участников с удалением анкеты (необратимо). */
+export function ParticipantsSection({ slug, onAuthError }: { slug: string; onAuthError: () => void }) {
+  const [rows, setRows] = useState<CardRow[] | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const fail = useCallback((e: unknown, fallback: string) => {
+    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) { onAuthError(); return ""; }
+    return e instanceof Error ? e.message : fallback;
+  }, [onAuthError]);
+
+  const reload = useCallback(() => {
+    listCards(slug).then((r) => { setRows(r); setErr(""); }).catch((e) => setErr(fail(e, "Не удалось загрузить участников")));
+  }, [slug, fail]);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  async function remove(r: CardRow) {
+    if (!window.confirm(`Удалить анкету ${r.name}? Это действие нельзя отменить.`)) return;
+    setBusy(r.participant_id);
+    try {
+      await deleteParticipant(slug, r.participant_id);
+      reload();
+    } catch (e) {
+      setErr(fail(e, "Не удалось удалить"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Card icon={Icons.list} title="Участники" hint="Модерация: удалите анкету, если она нарушает правила. Лайки и мэтчи участника тоже удалятся.">
+      {err && <p role="alert" className="text-sm text-[#ff8a96]">{err}</p>}
+      {rows && rows.length === 0 && <p className="text-sm text-[#7d8bab]">Пока нет участников.</p>}
+      {rows && rows.length > 0 && (
+        <ul className="max-h-80 divide-y divide-white/10 overflow-y-auto rounded-2xl border border-white/10 bg-black/20">
+          {rows.map((r) => (
+            <li key={r.participant_id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <div className="min-w-0">
+                <div className="truncate text-sm font-medium">{r.name}</div>
+                {r.role && <div className="truncate text-xs text-[#7d8bab]">{r.role}</div>}
+              </div>
+              <button type="button" onClick={() => remove(r)} disabled={busy === r.participant_id}
+                className="shrink-0 rounded-lg border border-[#7A1E2E] px-3 py-1.5 text-xs text-[#ff9aa8] transition hover:bg-[#2A0E16] disabled:opacity-50">
+                {busy === r.participant_id ? "Удаляем…" : "Удалить"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }

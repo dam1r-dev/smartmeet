@@ -119,7 +119,7 @@ export default function FeedPage() {
               </Link>
             )}
           </div>
-          <TelegramConnect me={me} variant="onTheme" />
+          <TelegramConnect me={me} variant="onTheme" slug={slug} />
           {token && <ActivityCard token={token} name={me?.participant.name ?? ""} />}
           {recs !== null && !noteHidden && (!welcomeSeen || total < 3) && (
             <div role="note" className="mx-4 mb-3 flex items-start gap-3 rounded-2xl border border-white/20 bg-white/10 p-3.5 text-[13px] leading-relaxed text-white/90 backdrop-blur">

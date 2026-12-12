@@ -3,7 +3,7 @@ import uuid
 
 def profile(name="Дамир", **kw):
     d = {"name": name, "role": "Dev", "offer": "React, Next.js, интерфейсы", "seek": "ML-инженера в команду",
-         "interests": ["AI", "EdTech"], "goal": "team", "contacts": {"telegram": "@" + name.lower()}}
+         "interests": ["AI", "EdTech"], "goal": "team", "contacts": {"telegram": "@" + name.lower().replace(" ", "_")}}
     d.update(kw)
     return d
 

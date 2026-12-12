@@ -1,4 +1,6 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+import secrets
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -15,7 +17,7 @@ from .events import _validate_answers
 router = APIRouter()
 
 
-@router.get("/me", response_model=MeOut)
+@router.get("/me", response_model=MeOut, dependencies=[Depends(rate_limit("me_get", 120, 60, by="token"))])
 def me(p: Participant = Depends(current_participant), db: Session = Depends(get_session)):
     ev = db.get(Event, p.event_id)
     return MeOut(participant=public(p), contacts=contacts_of(p), event=event_out(db, ev), card_code=p.card_code,
@@ -40,7 +42,8 @@ def update_me(body: ParticipantCreate, p: Participant = Depends(current_particip
                  telegram_link=tg.deep_link(p), telegram_connected=p.tg_chat_id is not None)
 
 
-@router.get("/recommendations", response_model=list[Recommendation])
+@router.get("/recommendations", response_model=list[Recommendation],
+            dependencies=[Depends(rate_limit("recs", 60, 60, by="token"))])
 def recommendations(
     limit: int = Query(5, ge=1, le=20),
     p: Participant = Depends(current_participant),
@@ -67,6 +70,8 @@ def like(body: LikeIn, bg: BackgroundTasks, p: Participant = Depends(current_par
     if target.event_id != p.event_id:
         raise HTTPException(400, "target is in another event")
     existing = db.scalar(select(Like).where(Like.participant_id == p.id, Like.target_id == target.id))
+    # уведомление в Telegram — только для нового лайка или перехода skip -> like, не на повторный лайк
+    fresh_like = existing is None or existing.action != "like"
     if existing:
         existing.action = body.action
         from ..models import now
@@ -81,7 +86,7 @@ def like(body: LikeIn, bg: BackgroundTasks, p: Participant = Depends(current_par
             db.commit()
         back = db.scalar(select(Like).where(Like.participant_id == target.id, Like.target_id == p.id, Like.action == "like"))
         if back:
-            if target.tg_chat_id and not target.is_bot:
+            if fresh_like and target.tg_chat_id and not target.is_bot:
                 # цель получает контакты инициатора; инициатор видит мэтч на экране
                 ev = db.get(Event, p.event_id)
                 bg.add_task(tg.notify_match, target.tg_chat_id, ev.name, ev.slug, p.name, p.role, contacts_of(p).model_dump())
@@ -89,6 +94,15 @@ def like(body: LikeIn, bg: BackgroundTasks, p: Participant = Depends(current_par
     return LikeOut(matched=False)
 
 
-@router.get("/matches", response_model=list[MatchOut])
+@router.get("/matches", response_model=list[MatchOut], dependencies=[Depends(rate_limit("matches_get", 120, 60, by="token"))])
 def matches(p: Participant = Depends(current_participant), db: Session = Depends(get_session)):
     return [MatchOut(participant=public(o), contacts=contacts_of(o)) for o, _ in mutual_matches(db, p)]
+
+
+@router.post("/me/telegram/disconnect", status_code=204, dependencies=[Depends(rate_limit("tg_disconnect", 10, 60, by="token"))])
+def telegram_disconnect(p: Participant = Depends(current_participant), db: Session = Depends(get_session)):
+    """Отвязать Telegram: chat_id очищается, старая ссылка привязки перестаёт работать."""
+    p.tg_chat_id = None
+    p.tg_link_code = secrets.token_urlsafe(12)
+    db.commit()
+    return Response(status_code=204)

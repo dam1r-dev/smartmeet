@@ -66,7 +66,7 @@ function CheckinSheet({ data, state, busy, onPick, onVisible, onClose }: {
           🚪 Ушёл
         </button>
         <label className="mt-4 flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3 text-sm">
-          <span className="text-ink">Показывать меня на карте</span>
+          <span className="text-ink">Показывать меня другим участникам (карта и список)</span>
           <input type="checkbox" checked={state.visible} onChange={(e) => onVisible(e.target.checked)} className="h-5 w-5 accent-[var(--cyan)]" />
         </label>
       </div>

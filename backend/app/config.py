@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_bot_username: str = ""  # без @
     telegram_webhook_secret: str = ""
+    # /docs, /redoc, /openapi.json — только по ENABLE_DOCS=1 (локальная разработка)
+    enable_docs: bool = False
 
     @field_validator("database_url")
     @classmethod

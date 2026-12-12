@@ -1,13 +1,37 @@
-import type { MeResponse } from "@/lib/api";
+"use client";
+import { useState } from "react";
+import { disconnectTelegram, getToken, type MeResponse } from "@/lib/api";
 
 /** Подключение Telegram-уведомлений о мэтчах. Без ссылки на бота (демо, бот выключен) ничего не рисует. */
-export function TelegramConnect({ me, variant = "plain" }: { me: MeResponse | null; variant?: "plain" | "onTheme" }) {
+export function TelegramConnect({ me, variant = "plain", slug }: { me: MeResponse | null; variant?: "plain" | "onTheme"; slug?: string }) {
+  const [off, setOff] = useState(false);
   if (!me?.telegram_link) return null;
   const wrap = variant === "onTheme" ? "flex justify-end px-4 pb-2" : "flex";
-  if (me.telegram_connected) {
+  async function disconnect() {
+    if (!slug || !window.confirm("Отключить Telegram-уведомления о мэтчах?")) return;
+    const token = getToken(slug);
+    if (!token) return;
+    try {
+      await disconnectTelegram(token);
+      setOff(true);
+    } catch {
+      window.alert("Не удалось отключить. Попробуйте ещё раз.");
+    }
+  }
+  if (me.telegram_connected && !off) {
     return (
       <div className={wrap}>
-        <span className={`text-xs ${variant === "onTheme" ? "text-white/70" : "text-ink3"}`}>Telegram подключён ✓</span>
+        <span className={`text-xs ${variant === "onTheme" ? "text-white/70" : "text-ink3"}`}>
+          Telegram подключён ✓
+          {slug && <button type="button" onClick={disconnect} className="ml-2 underline hover:no-underline">Отключить</button>}
+        </span>
+      </div>
+    );
+  }
+  if (off) {
+    return (
+      <div className={wrap}>
+        <span className={`text-xs ${variant === "onTheme" ? "text-white/70" : "text-ink3"}`}>Telegram отключён. Чтобы подключить снова, обновите страницу.</span>
       </div>
     );
   }

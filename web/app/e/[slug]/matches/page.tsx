@@ -33,12 +33,12 @@ export default function MatchesPage() {
   return (
     <div className="space-y-4 pb-8">
       <header className="flex items-center justify-between pt-1">
-        <Logo size="text-2xl" />
-        <div className="flex gap-2">
-          <Link href={`/e/${slug}/profile`} className="btn-ghost rounded-full px-4 py-2 text-sm">
+        <Logo size="text-xl" />
+        <div className="flex shrink-0 gap-1.5">
+          <Link href={`/e/${slug}/profile`} className="btn-ghost whitespace-nowrap rounded-full px-3 py-2 text-[13px]">
             ✏️ Моя анкета
           </Link>
-          <Link href={`/e/${slug}/feed`} className="btn-ghost rounded-full px-4 py-2 text-sm">
+          <Link href={`/e/${slug}/feed`} className="btn-ghost whitespace-nowrap rounded-full px-3 py-2 text-[13px]">
             ← Лента
           </Link>
         </div>
@@ -48,7 +48,7 @@ export default function MatchesPage() {
         <p className="text-sm text-ink3">Люди, которым вы тоже интересны</p>
       </div>
 
-      <TelegramConnect me={me} />
+      <TelegramConnect me={me} slug={slug} />
 
       {error && <ErrorBox message={error} onRetry={load} />}
       {!error && matches === null && <Spinner />}

@@ -25,7 +25,10 @@ async def webhook(
     if not tg.enabled():
         raise HTTPException(404, "not found")
     secret = settings.telegram_webhook_secret
-    if secret and not secrets.compare_digest((x_telegram_bot_api_secret_token or "").encode(), secret.encode()):
+    if not secret:
+        # бот включён, но секрет не задан — вебхук мог бы принимать подделки; не обрабатываем
+        raise HTTPException(503, "webhook secret is not configured")
+    if not secrets.compare_digest((x_telegram_bot_api_secret_token or "").encode("utf-8", "replace"), secret.encode()):
         raise HTTPException(403, "forbidden")
     try:
         update = await request.json()
@@ -51,6 +54,7 @@ async def webhook(
         tg.send_message(chat_id, "Ссылка устарела. Откройте SmartMeet и нажмите «Подключить Telegram» ещё раз.")
         return {"ok": True}
     p.tg_chat_id = chat_id
+    p.tg_link_code = secrets.token_urlsafe(12)  # одноразовая ссылка: старая больше не привяжет чужой чат
     db.commit()
     ev = db.get(Event, p.event_id)
     tg.send_message(chat_id, f"Готово! Уведомления о мэтчах на «{tg.html.escape(ev.name)}» будут приходить сюда.",

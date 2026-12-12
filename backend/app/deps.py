@@ -11,7 +11,7 @@ from .models import Event, Participant
 
 
 def hash_token(token: str) -> str:
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+    return hashlib.sha256(token.encode("utf-8", "replace")).hexdigest()
 
 
 def new_token() -> str:
@@ -21,7 +21,7 @@ def new_token() -> str:
 def platform_key(x_platform_key: str | None = Header(default=None)) -> None:
     """Создание событий — только по ключу платформы. Пустой PLATFORM_KEY закрывает создание полностью."""
     key = settings.platform_key
-    if not key or not x_platform_key or not secrets.compare_digest(x_platform_key, key):
+    if not key or not x_platform_key or not secrets.compare_digest(x_platform_key.encode("utf-8", "replace"), key.encode("utf-8")):
         raise HTTPException(403, "event creation is by application only")
 
 
@@ -48,6 +48,6 @@ def admin_event(
     e = db.scalar(select(Event).where(Event.slug == slug.lower()))
     if e is None:
         raise HTTPException(404, "event not found")
-    if not e.admin_token_hash or not secrets.compare_digest(e.admin_token_hash, hash_token(x_admin_token)):
+    if not e.admin_token_hash or not secrets.compare_digest(e.admin_token_hash.encode(), hash_token(x_admin_token).encode()):
         raise HTTPException(403, "invalid admin token")
     return e

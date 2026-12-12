@@ -93,6 +93,14 @@ def main():
     for stream in (sys.stdout, sys.stderr):  # кириллица в консоли Windows
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
+    from sqlalchemy.engine import make_url
+
+    from app.config import settings
+
+    local = (make_url(settings.database_url).host or "localhost") in ("localhost", "127.0.0.1", "::1")
+    env_token = os.environ.get("DEMO_ADMIN_TOKEN", "")
+    if not local and not env_token:
+        sys.exit("БД не локальная: задайте DEMO_ADMIN_TOKEN (дефолтный 'demo-admin' разрешён только для локальной БД).")
     init_db()
     with SessionLocal() as db:
         old = db.scalar(select(Event).where(Event.slug == "demo"))
@@ -100,7 +108,7 @@ def main():
             db.execute(delete(Participant).where(Participant.event_id == old.id))
             db.delete(old)
             db.commit()
-        admin_token = os.environ.get("DEMO_ADMIN_TOKEN", "demo-admin")
+        admin_token = env_token or "demo-admin"
         cfg = normalize_config(EventConfig(
             tagline="AI Hackathon Almaty · 14 декабря",
             date_text="14 декабря 2026, 10:00–18:00", event_date="2026-12-14", place="Narxoz University, Алматы", program=PROGRAM, scenario="hackathon",
@@ -124,7 +132,10 @@ def main():
         sample = first.card_code
     print(f"Создано событие demo, участников: {len(PEOPLE)}, материалов: {len(MATERIALS)}")
     print(f"Пример карты (Алия): /c/{sample}")
-    print(f"Токен организатора (X-Admin-Token): {admin_token}")
+    if local:
+        print(f"Токен организатора (X-Admin-Token): {admin_token}")
+    else:
+        print(f"Токен организатора задан из DEMO_ADMIN_TOKEN (длина {len(admin_token)}); не печатается для нерелокальной БД")
 
 
 if __name__ == "__main__":

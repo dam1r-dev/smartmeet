@@ -19,7 +19,7 @@ def test_hub_basic_no_secrets(client):
     assert c["date_text"] == "14 декабря" and c["place"] == "Алматы" and [x["title"] for x in c["program"]] == ["Открытие", "Воркшоп"]
     p = j["participants"][0]
     assert p["name"] == "Аня" and p["card_code"]
-    assert set(p) == {"name", "role", "interests", "card_code"}
+    assert set(p) == {"name", "role", "interests", "card_code", "avatar_url", "goal", "goal_text", "level"}  # без контактов
     assert "@" not in r.text and "contacts" not in r.text and "token" not in r.text
 
 

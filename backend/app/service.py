@@ -35,7 +35,9 @@ def profile_extras(body) -> dict:
 
 
 def contacts_of(p: Participant) -> Contacts:
-    return Contacts(**(p.contacts or {}))
+    # из БД читаем без валидации: старые анкеты не должны ломать выдачу из-за новых правил формата
+    known = {k: v for k, v in (p.contacts or {}).items() if k in Contacts.model_fields}
+    return Contacts.model_construct(**known)
 
 
 def event_out(db: Session, e: Event) -> EventOut:

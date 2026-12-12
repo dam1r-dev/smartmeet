@@ -565,6 +565,12 @@ class AdminOut(BaseModel):
     participants: list[AdminParticipant]
 
 
+_TG_RE = re.compile(r"^(https?://(www\.)?t\.me/)?@?\w{1,64}$")
+_GH_RE = re.compile(r"^(https?://(www\.)?github\.com/)?@?[\w.-]{1,100}$")
+_LI_RE = re.compile(r"^(https?://)?([\w-]+\.)?linkedin\.com(/[^\s<>\"']*)?$", re.I)
+_EMAIL_RE = re.compile(r"^[^\s@<>\"']+@[^\s@<>\"']+\.[^\s@<>\"']{2,}$")
+
+
 class Contacts(BaseModel):
     telegram: Optional[str] = Field(default=None, max_length=200)
     linkedin: Optional[str] = Field(default=None, max_length=300)
@@ -577,6 +583,34 @@ class Contacts(BaseModel):
         if isinstance(v, str):
             v = v.strip()
             return v or None
+        return v
+
+    @field_validator("telegram")
+    @classmethod
+    def _telegram(cls, v):
+        if v is not None and not _TG_RE.match(v):
+            raise ValueError("telegram: укажите @username (буквы, цифры, _) или ссылку t.me/username")
+        return v
+
+    @field_validator("github")
+    @classmethod
+    def _github(cls, v):
+        if v is not None and not _GH_RE.match(v):
+            raise ValueError("github: укажите username (буквы, цифры, - и _) или ссылку github.com/username")
+        return v
+
+    @field_validator("linkedin")
+    @classmethod
+    def _linkedin(cls, v):
+        if v is not None and not _LI_RE.match(v):
+            raise ValueError("linkedin: укажите ссылку на профиль на linkedin.com")
+        return v
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v):
+        if v is not None and not _EMAIL_RE.match(v):
+            raise ValueError("email: проверьте формат адреса")
         return v
 
     def any_filled(self) -> bool:
@@ -771,6 +805,11 @@ class HubParticipant(BaseModel):
     role: str
     interests: list[str]
     card_code: Optional[str] = None
+    # для гостевого просмотра без регистрации; контакты здесь не отдаются никогда
+    avatar_url: Optional[str] = None
+    goal: Optional[str] = None
+    goal_text: Optional[str] = None
+    level: Optional[str] = None
 
 
 class PhotoOut(BaseModel):

@@ -411,7 +411,10 @@ export function ProfileForm({
         <div>
           <label className="flex items-start gap-3 text-sm text-ink2">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-(--cyan)" />
-            <span>Согласен на обработку моих данных для подбора знакомств на этом событии</span>
+            <span>
+              Согласен на обработку моих данных для подбора знакомств на этом событии.
+              <span className="mt-1 block text-xs text-ink3">Имя, роль, цель, интересы и аватар видны другим посетителям страницы события, а взаимные мэтчи и отметка локации — на карте мероприятия (себя можно скрыть). Контакты открываются только при взаимном лайке.</span>
+            </span>
           </label>
           {err("consent")}
         </div>

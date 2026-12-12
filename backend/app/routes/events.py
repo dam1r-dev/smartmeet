@@ -3,7 +3,7 @@ import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,14 +12,17 @@ from ..deps import admin_event, hash_token, new_token, platform_key
 from ..ratelimit import rate_limit
 from ..cardcode import random_code
 from .. import images
-from ..models import Event, EventPhoto, Like, Material, Participant
+from ..models import Checkin, Event, EventPhoto, Like, Material, Participant, ParticipantAvatar
 from ..schemas import (AdminOut, AdminParticipant, AdminStats, CardLink, EventConfig, EventCreate, EventCreated,
                        EventOut, EventUpdate, HubOut, HubParticipant, JoinOut, MaterialIn, MaterialOut, ParticipantCreate, PhotoIn, PhotoOut,
                        PhotoPatch, PreviewIn, PreviewOut, normalize_config)
-from ..service import (compute_vectors, contacts_of, event_config, event_out, profile_extras, public,
+from ..service import (avatar_url, compute_vectors, contacts_of, event_config, event_out, profile_extras, public,
                        recommendations_for, select_fields_of)
 
 router = APIRouter()
+# чтения админки: лимит по IP, чтобы перебор admin-токена и опрос не были бесплатными
+admin_get_limit = rate_limit("admin_get", 120, 60)
+admin_write_limit = rate_limit("admin_write", 60, 60)
 
 
 def _slugify(name: str) -> str:
@@ -112,7 +115,7 @@ def join(slug: str, body: ParticipantCreate, db: Session = Depends(get_session))
 MAX_MATERIALS = 50
 
 
-@router.get("/events/{slug}/materials", response_model=list[MaterialOut])
+@router.get("/events/{slug}/materials", response_model=list[MaterialOut], dependencies=[Depends(admin_get_limit)])
 def list_materials(e: Event = Depends(admin_event), db: Session = Depends(get_session)):
     return db.scalars(select(Material).where(Material.event_id == e.id)
                       .order_by(Material.created_at.desc(), Material.id)).all()
@@ -149,10 +152,12 @@ def event_hub(slug: str, db: Session = Depends(get_session)):
     cfg = out.config
     people = None
     if cfg.modules.public_participants:
-        rows = db.scalars(select(Participant).where(Participant.event_id == e.id)
+        rows = db.scalars(select(Participant).where(Participant.event_id == e.id, Participant.map_visible.is_(True))
                           .order_by(Participant.created_at.desc(), Participant.id).limit(MAX_HUB_PARTICIPANTS))
         people = [HubParticipant(name=p.name, role=p.role, interests=list(p.interests or [])[:5],
-                                 card_code=p.card_code) for p in rows]
+                                 card_code=p.card_code, avatar_url=avatar_url(p), goal=p.goal,
+                                 goal_text=p.goal_text if p.goal == "other" else None,
+                                 level=getattr(p, "level", None)) for p in rows]
     mats = []
     if cfg.modules.materials:
         mats = list(db.scalars(select(Material).where(Material.event_id == e.id)
@@ -247,14 +252,14 @@ def delete_photo(photo_id: uuid.UUID, e: Event = Depends(admin_event), db: Sessi
     db.commit()
 
 
-@router.get("/events/{slug}/cards", response_model=list[CardLink])
+@router.get("/events/{slug}/cards", response_model=list[CardLink], dependencies=[Depends(admin_get_limit)])
 def list_cards(e: Event = Depends(admin_event), db: Session = Depends(get_session)):
     people = db.scalars(select(Participant).where(Participant.event_id == e.id)
                         .order_by(Participant.created_at, Participant.id))
     return [CardLink(participant_id=p.id, name=p.name, role=p.role, card_code=p.card_code) for p in people]
 
 
-@router.get("/events/{slug}/admin", response_model=AdminOut)
+@router.get("/events/{slug}/admin", response_model=AdminOut, dependencies=[Depends(admin_get_limit)])
 def admin_view(e: Event = Depends(admin_event), db: Session = Depends(get_session)):
     people = list(db.scalars(select(Participant).where(Participant.event_id == e.id)
                              .order_by(Participant.created_at, Participant.id).limit(500)))
@@ -271,6 +276,20 @@ def admin_view(e: Event = Depends(admin_event), db: Session = Depends(get_sessio
     ) or 0
     return AdminOut(event=event_out(db, e), stats=AdminStats(participants=n, likes=likes, matches=pairs),
                     participants=[AdminParticipant(id=p.id, name=p.name, role=p.role) for p in people])
+
+
+@router.delete("/events/{slug}/participants/{participant_id}", status_code=204, dependencies=[Depends(admin_write_limit)])
+def delete_participant(participant_id: uuid.UUID, e: Event = Depends(admin_event), db: Session = Depends(get_session)):
+    """Модерация: организатор удаляет анкету вместе с лайками, отметкой на карте и аватаркой."""
+    p = db.get(Participant, participant_id)
+    if p is None or p.event_id != e.id:
+        raise HTTPException(404, "participant not found")
+    db.execute(delete(Like).where(or_(Like.participant_id == p.id, Like.target_id == p.id)))
+    db.execute(delete(Checkin).where(Checkin.participant_id == p.id))
+    db.execute(delete(ParticipantAvatar).where(ParticipantAvatar.participant_id == p.id))
+    db.delete(p)
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.put("/events/{slug}", response_model=EventOut)

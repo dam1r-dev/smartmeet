@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { getActivity, type Activity } from "@/lib/api";
 
 const RULES = "🏆 Самые активные участники получат NFC-карту мероприятия. Чтобы участвовать, в конце мероприятия подойдите к стойке SmartMeet и покажите этот экран.";
@@ -34,7 +35,8 @@ function Counter({ name, a, onClose }: { name: string; a: Activity; onClose: () 
     return () => { clearInterval(t); window.removeEventListener("keydown", k); document.body.style.overflow = ov; };
   }, [onClose]);
   const p = (n: number) => String(n).padStart(2, "0");
-  return (
+  // портал в body: внутри ленты есть предки с transform/filter, из-за них fixed-окно съезжало и обрезалось
+  return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Мой результат для стойки" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-[#05070f] p-6 text-center">
       <button type="button" onClick={onClose} aria-label="Закрыть" className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-xl text-white">✕</button>
       <div className="text-xs font-semibold uppercase tracking-[0.3em] text-white/50">SmartMeet · активность</div>
@@ -45,7 +47,8 @@ function Counter({ name, a, onClose }: { name: string; a: Activity; onClose: () 
         {p(now.getHours())}:{p(now.getMinutes())}:{p(now.getSeconds())}
       </div>
       <div className="text-sm text-white/60">{now.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" })}</div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

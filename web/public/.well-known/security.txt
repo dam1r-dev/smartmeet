@@ -1,0 +1,4 @@
+Contact: https://t.me/akogdndm
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: ru, en
+Canonical: https://smartmeet-navy.vercel.app/.well-known/security.txt
