@@ -1,15 +1,15 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, addMaterial, deleteMaterial, listCards, listMaterials } from "@/lib/api";
-import type { CardDesign, CardFont, CardLayout, CardMaterial, EventConfig, FormField, Goal, Material, MaterialKind, Scenario, Theme } from "@/lib/api";
+import { ApiError, MAX_PHOTOS, addMaterial, deleteMaterial, deletePhoto, listCards, listMaterials, listPhotos, patchPhoto, photoSrc, uploadPhoto } from "@/lib/api";
+import type { Photo, Winner, CardDesign, CardFont, CardLayout, CardMaterial, EventConfig, FormField, Goal, Material, MaterialKind, Scenario, Theme } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { useOrigin } from "@/lib/useOrigin";
 import type { ProgramItem } from "@/lib/api";
 import { MATERIAL_KINDS, MATERIAL_LABEL, MaterialIcon } from "@/components/MaterialIcon";
 import {
   ACCENT_SWATCHES, ALL_GOALS, CARD_FONTS, CARD_FONT_LABEL, CARD_LAYOUTS, CARD_LAYOUT_LABEL, CARD_MATERIALS, CARD_MATERIAL_LABEL, CARD_MATERIAL_SWATCH,
-  GOAL_SHORT, PRESETS, makeFieldId, newField, normalizeWeights, resizeCardImage, resizeImageToDataUrl, type PresetScenario,
+  GOAL_SHORT, PRESETS, makeFieldId, newField, normalizeWeights, resizeCardImage, resizeGalleryPhoto, resizeImageToDataUrl, type PresetScenario,
 } from "@/lib/config";
 
 type Patch = (p: Partial<EventConfig>) => void;
@@ -844,6 +844,23 @@ export function AboutSection({ slug, cfg, patch }: { slug: string; cfg: EventCon
         </div>
       </div>
 
+      <div>
+        <label htmlFor="ev-isodate" className="mb-1.5 block text-sm text-[#c3cde2]">День события (для отметки «Сейчас» в программе)</label>
+        <input id="ev-isodate" type="date" className={`${inputCls} sm:!w-56`} value={cfg.event_date ?? ""} onChange={(e) => patch({ event_date: orNull(e.target.value) })} />
+        <p className="mt-1 text-xs text-[#7d8bab]">В этот день у пунктов программы со временем вида 10:30 подсвечивается текущий и следующий.</p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+        <div>
+          <label htmlFor="ev-media" className="mb-1.5 block text-sm text-[#c3cde2]">Ссылка на диск с фото и видео (Google Drive, Яндекс Диск…)</label>
+          <input id="ev-media" type="url" className={inputCls} maxLength={500} placeholder="https://drive.google.com/…" value={cfg.media_url ?? ""} onChange={(e) => patch({ media_url: orNull(e.target.value) })} />
+        </div>
+        <div>
+          <label htmlFor="ev-media-label" className="mb-1.5 block text-sm text-[#c3cde2]">Текст кнопки</label>
+          <input id="ev-media-label" className={inputCls} maxLength={60} placeholder="Все фото и видео" value={cfg.media_label ?? ""} onChange={(e) => patch({ media_label: orNull(e.target.value) })} />
+        </div>
+      </div>
+
       <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-black/20 px-4 py-3.5">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium">Показывать список участников</div>
@@ -877,6 +894,163 @@ export function AboutSection({ slug, cfg, patch }: { slug: string; cfg: EventCon
           + Добавить пункт <span className="text-[#566380]">({program.length}/{MAX_PROGRAM})</span>
         </button>
       </div>
+    </Card>
+  );
+}
+
+
+/* ---------- Галерея (фото на странице события) ---------- */
+export function GallerySection({ slug, onAuthError }: { slug: string; onAuthError: () => void }) {
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const captionTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  const fail = useCallback((e: unknown) => {
+    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) onAuthError();
+    else setError(e instanceof Error ? e.message : "Ошибка");
+  }, [onAuthError]);
+
+  useEffect(() => {
+    let alive = true;
+    listPhotos(slug).then((l) => alive && setPhotos(l)).catch(fail).finally(() => alive && setLoading(false));
+    return () => { alive = false; };
+  }, [slug, fail]);
+
+  async function onFiles(files: FileList | null) {
+    if (!files || !files.length) return;
+    setError("");
+    setBusy(true);
+    const list = Array.from(files);
+    let count = photos.length;
+    try {
+      for (const f of list) {
+        if (count >= MAX_PHOTOS) { setError(`Достигнут лимит: ${MAX_PHOTOS} фото. Остальные файлы пропущены.`); break; }
+        try {
+          const r = await resizeGalleryPhoto(f);
+          const ph = await uploadPhoto(slug, r);
+          setPhotos((p) => [...p, ph]);
+          count++;
+        } catch (e) {
+          if (e instanceof ApiError && (e.status === 401 || e.status === 403)) throw e;
+          setError(e instanceof Error ? e.message : "Не удалось загрузить фото");
+        }
+      }
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  async function remove(id: string) {
+    setError("");
+    try {
+      await deletePhoto(slug, id);
+      setPhotos((p) => p.filter((x) => x.id !== id));
+    } catch (e) { fail(e); }
+  }
+
+  async function move(i: number, d: -1 | 1) {
+    const j = i + d;
+    if (j < 0 || j >= photos.length) return;
+    setError("");
+    const prev = photos;
+    const next = [...photos];
+    [next[i], next[j]] = [next[j], next[i]];
+    setPhotos(next);
+    try { await patchPhoto(slug, photos[i].id, { position: j }); } catch (e) { setPhotos(prev); fail(e); }
+  }
+
+  function setCaption(id: string, v: string) {
+    setPhotos((p) => p.map((x) => (x.id === id ? { ...x, caption: v } : x)));
+    clearTimeout(captionTimers.current[id]);
+    // подпись сохраняется сама, через паузу после ввода
+    captionTimers.current[id] = setTimeout(() => { patchPhoto(slug, id, { caption: v.trim() || null }).catch(fail); }, 700);
+  }
+
+  useEffect(() => {
+    const t = captionTimers.current;
+    return () => Object.values(t).forEach(clearTimeout);
+  }, []);
+
+  return (
+    <Card icon={Icons.card} title="Галерея" hint="Лучшие фото мероприятия: показываются на странице события сразу под шапкой. Загрузка применяется сразу, без кнопки «Сохранить».">
+      <div className="flex flex-wrap items-center gap-3">
+        <input ref={fileRef} id="gal-files" type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={(e) => onFiles(e.target.files)} />
+        <label htmlFor="gal-files" className={`inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#2f8cff] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 ${busy || photos.length >= MAX_PHOTOS ? "pointer-events-none opacity-50" : ""}`}>
+          {busy ? "Загружаем…" : "+ Загрузить фото"}
+        </label>
+        <span className="text-sm text-[#8d9ab8]">{photos.length} из {MAX_PHOTOS} · фото сжимаются до 1600 px автоматически</span>
+      </div>
+      {error && <p role="alert" className="text-sm text-[#ff8a96]">{error}</p>}
+      {loading ? (
+        <p className="text-sm text-[#7d8bab]">Загружаем…</p>
+      ) : photos.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-white/15 p-4 text-center text-sm text-[#7d8bab]">Фото пока нет, раздел на странице события скрыт.</p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+          {photos.map((ph, i) => (
+            <li key={ph.id} className="space-y-2 rounded-2xl border border-white/10 bg-black/20 p-2">
+              <div className="relative overflow-hidden rounded-xl">
+                <img src={photoSrc(ph.url)} alt={ph.caption || `Фото ${i + 1}`} loading="lazy" className="aspect-[4/3] w-full object-cover" />
+                {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider">Главное</span>}
+              </div>
+              <input aria-label={`Подпись к фото ${i + 1}`} className={`${inputCls} !py-1.5 !text-sm`} maxLength={140} placeholder="Подпись" value={ph.caption ?? ""} onChange={(e) => setCaption(ph.id, e.target.value)} />
+              <div className="flex items-center justify-between gap-1">
+                <div className="flex gap-1">
+                  <button type="button" aria-label={`Фото ${i + 1}: сдвинуть влево`} disabled={i === 0} onClick={() => move(i, -1)} className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 text-sm transition hover:bg-white/5 disabled:opacity-30">←</button>
+                  <button type="button" aria-label={`Фото ${i + 1}: сдвинуть вправо`} disabled={i === photos.length - 1} onClick={() => move(i, 1)} className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 text-sm transition hover:bg-white/5 disabled:opacity-30">→</button>
+                </div>
+                <button type="button" aria-label={`Удалить фото ${i + 1}`} onClick={() => remove(ph.id)} className="grid h-8 w-8 place-items-center rounded-lg text-[#ff8a96] transition hover:bg-[#ff4d4f]/10">{Icons.trash}</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/* ---------- Победители ---------- */
+const PLACE_LABEL: Record<1 | 2 | 3, string> = { 1: "🥇 1 место", 2: "🥈 2 место", 3: "🥉 3 место" };
+
+export function WinnersSection({ cfg, patch }: { cfg: EventConfig; patch: Patch }) {
+  const winners = cfg.winners;
+  const orNull = (v: string) => (v.trim() ? v : null);
+  const setW = (i: number, p: Partial<Winner>) => patch({ winners: winners.map((w, j) => (j === i ? { ...w, ...p } : w)) });
+  const freePlace = ([1, 2, 3] as const).find((p) => !winners.some((w) => w.place === p));
+  return (
+    <Card icon={Icons.target} title="Победители" hint="Оставьте пустым, если победителей нет — блок не появится.">
+      <ul className="space-y-3">
+        {winners.map((w, i) => (
+          <li key={i} className="space-y-2 rounded-2xl border border-white/10 bg-black/20 p-3">
+            <div className="flex items-center gap-2">
+              <select aria-label={`Победитель ${i + 1}: место`} className={`${inputCls} !w-36 shrink-0`} value={w.place} onChange={(e) => setW(i, { place: Number(e.target.value) as 1 | 2 | 3 })}>
+                {([1, 2, 3] as const).map((p) => (
+                  <option key={p} value={p} disabled={p !== w.place && winners.some((x) => x.place === p)}>{PLACE_LABEL[p]}</option>
+                ))}
+              </select>
+              <input aria-label={`Победитель ${i + 1}: команда`} className={inputCls} maxLength={80} placeholder="Команда" value={w.team} onChange={(e) => setW(i, { team: e.target.value })} />
+              <button type="button" aria-label={`Удалить победителя ${i + 1}`} onClick={() => patch({ winners: winners.filter((_, j) => j !== i) })} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#ff8a96] transition hover:bg-[#ff4d4f]/10">✕</button>
+            </div>
+            <input aria-label={`Победитель ${i + 1}: проект`} className={inputCls} maxLength={140} placeholder="Проект (необязательно)" value={w.project ?? ""} onChange={(e) => setW(i, { project: orNull(e.target.value) })} />
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input aria-label={`Победитель ${i + 1}: участники`} className={inputCls} maxLength={200} placeholder="Участники (необязательно)" value={w.members ?? ""} onChange={(e) => setW(i, { members: orNull(e.target.value) })} />
+              <input aria-label={`Победитель ${i + 1}: приз`} className={inputCls} maxLength={80} placeholder="Приз (необязательно)" value={w.prize ?? ""} onChange={(e) => setW(i, { prize: orNull(e.target.value) })} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button" disabled={freePlace === undefined} onClick={() => freePlace && patch({ winners: [...winners, { place: freePlace, team: "", project: null, members: null, prize: null }] })}
+        className="w-full rounded-2xl border border-dashed border-white/20 py-3 text-sm font-medium text-[#9db2dd] transition hover:border-[#2f8cff] hover:bg-[#2f8cff]/5 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        + Добавить победителя <span className="text-[#566380]">({winners.length}/3)</span>
+      </button>
     </Card>
   );
 }

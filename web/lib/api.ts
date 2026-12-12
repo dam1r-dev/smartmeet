@@ -79,6 +79,14 @@ export interface ProgramItem {
   note: string | null;
 }
 
+export interface Winner {
+  place: 1 | 2 | 3;
+  team: string;
+  project: string | null;
+  members: string | null;
+  prize: string | null;
+}
+
 export interface EventConfig {
   card_design: CardDesign;
   phase: Phase;
@@ -89,6 +97,10 @@ export interface EventConfig {
   tagline: string | null;
   date_text: string | null;
   place: string | null;
+  event_date: string | null;
+  media_url: string | null;
+  media_label: string | null;
+  winners: Winner[];
   program: ProgramItem[];
   scenario: Scenario;
   weights: Weights;
@@ -196,11 +208,20 @@ export interface HubParticipant {
   card_code: string | null;
 }
 
+export interface Photo {
+  id: string;
+  url: string; // относительный путь API или data: URL (демо)
+  caption: string | null;
+  width: number | null;
+  height: number | null;
+}
+
 export interface HubData {
   event: EventInfo;
   participants_count: number;
   participants: HubParticipant[] | null;
   materials: Material[];
+  photos: Photo[];
 }
 
 export type Relation = "anonymous" | "none" | "liked" | "matched" | "self";
@@ -431,6 +452,9 @@ function demoLoad(slug: string): DemoEventRec {
         theme: "glass",
         tagline: "14 декабря · Алматы",
         date_text: "14 декабря 2026, 10:00–18:00",
+        event_date: "2026-12-14",
+        media_url: "https://drive.google.com/drive/folders/demo",
+        media_label: null,
         place: "Narxoz University, Алматы",
         program: [
           { time: "10:00", title: "Регистрация и welcome-кофе", speaker: null, note: "Получите бейдж и найдите команду" },
@@ -755,6 +779,74 @@ export async function listCards(slug: string): Promise<CardRow[]> {
 }
 
 // ---- страница события (хаб) ----
+/** Адрес картинки галереи: data:/https — как есть, относительный путь — с базой API. */
+export function photoSrc(url: string): string {
+  return /^(data:|https?:)/.test(url) ? url : `${API_URL}${url}`;
+}
+
+// ---- галерея (фото хранятся на сервере, в демо — в localStorage) ----
+export const MAX_PHOTOS = 12;
+function demoPhotosKey(slug: string) { return `smartmeet:demo:photos:${slug}`; }
+function demoPhotos(slug: string): Photo[] {
+  try {
+    const raw = localStorage.getItem(demoPhotosKey(slug));
+    if (raw) return JSON.parse(raw) as Photo[];
+  } catch {}
+  return [];
+}
+function demoSavePhotos(slug: string, list: Photo[]) {
+  try { localStorage.setItem(demoPhotosKey(slug), JSON.stringify(list)); } catch { throw new ApiError(507, "Не хватило места в браузере для демо-фото"); }
+}
+
+export async function listPhotos(slug: string): Promise<Photo[]> {
+  if (DEMO) { await delay(150); return demoPhotos(slug); }
+  return request<Photo[]>(`/events/${encodeURIComponent(slug)}/photos`);
+}
+
+export async function uploadPhoto(slug: string, body: { data_url: string; caption?: string | null; width?: number; height?: number }): Promise<Photo> {
+  const adminToken = getAdminToken(slug);
+  if (DEMO) {
+    await delay(250);
+    demoCheckAdmin(slug, adminToken);
+    const list = demoPhotos(slug);
+    if (list.length >= MAX_PHOTOS) throw new ApiError(409, `Не более ${MAX_PHOTOS} фото`);
+    const ph: Photo = { id: `p${Date.now()}${Math.random().toString(36).slice(2, 5)}`, url: body.data_url, caption: body.caption || null, width: body.width ?? null, height: body.height ?? null };
+    demoSavePhotos(slug, [...list, ph]);
+    return ph;
+  }
+  return request<Photo>(`/events/${encodeURIComponent(slug)}/photos`, { method: "POST", body: { data_url: body.data_url, caption: body.caption || null }, adminToken });
+}
+
+export async function patchPhoto(slug: string, id: string, body: { caption?: string | null; position?: number }): Promise<Photo> {
+  const adminToken = getAdminToken(slug);
+  if (DEMO) {
+    await delay(120);
+    demoCheckAdmin(slug, adminToken);
+    let list = demoPhotos(slug);
+    const cur = list.find((p) => p.id === id);
+    if (!cur) throw new ApiError(404, "Фото не найдено");
+    if ("caption" in body) cur.caption = body.caption || null;
+    if (body.position !== undefined) {
+      list = list.filter((p) => p.id !== id);
+      list.splice(Math.min(body.position, list.length), 0, cur);
+    }
+    demoSavePhotos(slug, list);
+    return cur;
+  }
+  return request<Photo>(`/events/${encodeURIComponent(slug)}/photos/${encodeURIComponent(id)}`, { method: "PATCH", body, adminToken });
+}
+
+export async function deletePhoto(slug: string, id: string): Promise<void> {
+  const adminToken = getAdminToken(slug);
+  if (DEMO) {
+    await delay(150);
+    demoCheckAdmin(slug, adminToken);
+    demoSavePhotos(slug, demoPhotos(slug).filter((p) => p.id !== id));
+    return;
+  }
+  await request<void>(`/events/${encodeURIComponent(slug)}/photos/${encodeURIComponent(id)}`, { method: "DELETE", adminToken });
+}
+
 export async function getHub(slug: string): Promise<HubData> {
   if (DEMO) {
     await delay(300);
@@ -774,8 +866,9 @@ export async function getHub(slug: string): Promise<HubData> {
       participants_count: event.participants_count,
       participants: cfg.modules.public_participants ? people : null,
       materials: cfg.modules.materials ? [...photos, ...demoMaterials(slug).filter((m) => m.kind !== "photo")] : [],
+      photos: demoPhotos(slug),
     };
   }
   const h = await request<HubData>(`/events/${encodeURIComponent(slug)}/hub`);
-  return { ...h, materials: h.materials ?? [], event: { ...h.event, config: withDefaults(h.event.config) } };
+  return { ...h, materials: h.materials ?? [], photos: h.photos ?? [], event: { ...h.event, config: withDefaults(h.event.config) } };
 }

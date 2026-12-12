@@ -2,7 +2,7 @@ import re
 import secrets
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -11,10 +11,11 @@ from ..db import get_session
 from ..deps import admin_event, hash_token, new_token, platform_key
 from ..ratelimit import rate_limit
 from ..cardcode import random_code
-from ..models import Event, Like, Material, Participant
+from .. import images
+from ..models import Event, EventPhoto, Like, Material, Participant
 from ..schemas import (AdminOut, AdminParticipant, AdminStats, CardLink, EventConfig, EventCreate, EventCreated,
-                       EventOut, EventUpdate, HubOut, HubParticipant, JoinOut, MaterialIn, MaterialOut, ParticipantCreate, PreviewIn,
-                       PreviewOut, normalize_config)
+                       EventOut, EventUpdate, HubOut, HubParticipant, JoinOut, MaterialIn, MaterialOut, ParticipantCreate, PhotoIn, PhotoOut,
+                       PhotoPatch, PreviewIn, PreviewOut, normalize_config)
 from ..service import (compute_vectors, contacts_of, event_config, event_out, public,
                        recommendations_for)
 
@@ -152,7 +153,94 @@ def event_hub(slug: str, db: Session = Depends(get_session)):
     if cfg.modules.materials:
         mats = list(db.scalars(select(Material).where(Material.event_id == e.id)
                                .order_by(Material.created_at.desc(), Material.id)))
-    return HubOut(event=out, participants_count=out.participants_count, participants=people, materials=mats)
+    return HubOut(event=out, participants_count=out.participants_count, participants=people, materials=mats,
+                  photos=_photos_out(db, e))
+
+
+MAX_PHOTOS = 12
+MAX_PHOTO_BYTES = 1_500_000
+
+
+def _photo_rows(db: Session, e: Event) -> list[EventPhoto]:
+    # data не грузим: только метаданные
+    cols = (EventPhoto.id, EventPhoto.event_id, EventPhoto.content_type, EventPhoto.width, EventPhoto.height,
+            EventPhoto.position, EventPhoto.caption, EventPhoto.created_at)
+    return list(db.execute(select(*cols).where(EventPhoto.event_id == e.id)
+                           .order_by(EventPhoto.position, EventPhoto.created_at, EventPhoto.id)))
+
+
+def _photos_out(db: Session, e: Event) -> list[PhotoOut]:
+    return [PhotoOut(id=r.id, url=f"/events/{e.slug}/photos/{r.id}", caption=r.caption, width=r.width, height=r.height)
+            for r in _photo_rows(db, e)]
+
+
+@router.get("/events/{slug}/photos", response_model=list[PhotoOut], dependencies=[Depends(rate_limit("photo_get", 1200, 60))])
+def list_photos(slug: str, db: Session = Depends(get_session)):
+    return _photos_out(db, _get_event(db, slug))
+
+
+@router.post("/events/{slug}/photos", response_model=PhotoOut, status_code=201,
+             dependencies=[Depends(rate_limit("photo_upload", 30, 60))])
+def upload_photo(body: PhotoIn, e: Event = Depends(admin_event), db: Session = Depends(get_session)):
+    """Загрузка фото в галерею: JSON {data_url: data:image/...;base64,..., caption}. jpeg/png/webp, до 1.5 МБ, до 12 шт."""
+    try:
+        declared, raw = images.decode_data_url(body.data_url)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    if declared not in images.ALLOWED:
+        raise HTTPException(415, "only image/jpeg, image/png, image/webp are allowed")
+    if len(raw) > MAX_PHOTO_BYTES:
+        raise HTTPException(413, "photo is too large (max 1.5 MB)")
+    ctype = images.sniff(raw)
+    if ctype is None or ctype != declared:
+        raise HTTPException(415, "file content does not match an allowed image type")
+    n = db.scalar(select(func.count()).select_from(EventPhoto).where(EventPhoto.event_id == e.id)) or 0
+    if n >= MAX_PHOTOS:
+        raise HTTPException(409, f"too many photos (max {MAX_PHOTOS})")
+    pos = db.scalar(select(func.max(EventPhoto.position)).where(EventPhoto.event_id == e.id))
+    w, h = images.dimensions(raw, ctype)
+    ph = EventPhoto(event_id=e.id, content_type=ctype, data=raw, width=w, height=h,
+                    position=0 if pos is None else pos + 1, caption=body.caption)
+    db.add(ph)
+    db.commit()
+    return PhotoOut(id=ph.id, url=f"/events/{e.slug}/photos/{ph.id}", caption=ph.caption, width=w, height=h)
+
+
+def _get_photo(db: Session, e: Event, photo_id: uuid.UUID) -> EventPhoto:
+    ph = db.get(EventPhoto, photo_id)
+    if ph is None or ph.event_id != e.id:
+        raise HTTPException(404, "photo not found")
+    return ph
+
+
+@router.get("/events/{slug}/photos/{photo_id}", dependencies=[Depends(rate_limit("photo_get", 1200, 60))])
+def get_photo(slug: str, photo_id: uuid.UUID, db: Session = Depends(get_session)):
+    ph = _get_photo(db, _get_event(db, slug), photo_id)
+    return Response(content=ph.data, media_type=ph.content_type,
+                    headers={"Cache-Control": "public, max-age=86400, immutable"})
+
+
+@router.patch("/events/{slug}/photos/{photo_id}", response_model=PhotoOut)
+def patch_photo(photo_id: uuid.UUID, body: PhotoPatch, e: Event = Depends(admin_event), db: Session = Depends(get_session)):
+    """Подпись и/или порядок: position — новый индекс (0..n-1), остальные сдвигаются, позиции перенумеровываются."""
+    ph = _get_photo(db, e, photo_id)
+    if "caption" in body.model_fields_set:
+        ph.caption = body.caption or None
+    if body.position is not None:
+        rows = list(db.scalars(select(EventPhoto).where(EventPhoto.event_id == e.id)
+                               .order_by(EventPhoto.position, EventPhoto.created_at, EventPhoto.id)))
+        rows = [r for r in rows if r.id != ph.id]
+        rows.insert(min(body.position, len(rows)), ph)
+        for i, r in enumerate(rows):
+            r.position = i
+    db.commit()
+    return PhotoOut(id=ph.id, url=f"/events/{e.slug}/photos/{ph.id}", caption=ph.caption, width=ph.width, height=ph.height)
+
+
+@router.delete("/events/{slug}/photos/{photo_id}", status_code=204)
+def delete_photo(photo_id: uuid.UUID, e: Event = Depends(admin_event), db: Session = Depends(get_session)):
+    db.delete(_get_photo(db, e, photo_id))
+    db.commit()
 
 
 @router.get("/events/{slug}/cards", response_model=list[CardLink])

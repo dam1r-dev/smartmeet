@@ -103,7 +103,7 @@ def main():
         admin_token = os.environ.get("DEMO_ADMIN_TOKEN", "demo-admin")
         cfg = normalize_config(EventConfig(
             tagline="AI Hackathon Almaty · 14 декабря",
-            date_text="14 декабря 2026, 10:00–18:00", place="Narxoz University, Алматы", program=PROGRAM, scenario="hackathon",
+            date_text="14 декабря 2026, 10:00–18:00", event_date="2026-12-14", place="Narxoz University, Алматы", program=PROGRAM, scenario="hackathon",
             card_design={"material": "holo", "base": "#0d1b3a", "title": "AI Hackathon", "subtitle": "Almaty · 14.12"},
             fields=[{"id": "track", "label": "Трек", "type": "select", "options": TRACKS, "required": False}],
         ))

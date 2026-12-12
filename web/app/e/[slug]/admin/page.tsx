@@ -8,7 +8,7 @@ import {
 } from "@/lib/api";
 import { validateConfig, withDefaults } from "@/lib/config";
 import { Logo } from "@/components/ui";
-import { AboutSection, AppearanceSection, CardDesignSection, CardsSection, FieldsSection, GoalsSection, Icons, ModulesSection, ScenarioSection, inputCls } from "@/components/admin/Sections";
+import { AboutSection, AppearanceSection, CardDesignSection, CardsSection, FieldsSection, GallerySection, GoalsSection, Icons, ModulesSection, ScenarioSection, WinnersSection, inputCls } from "@/components/admin/Sections";
 import { PreviewPanel } from "@/components/admin/Preview";
 
 type Phase = "checking" | "need-token" | "loading" | "ready" | "error";
@@ -251,6 +251,8 @@ export default function AdminPage() {
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]">
         <div className="space-y-6">
           <AboutSection slug={slug} cfg={draft} patch={patch} />
+          <GallerySection slug={slug} onAuthError={onAuthError} />
+          <WinnersSection cfg={draft} patch={patch} />
           <AppearanceSection cfg={draft} patch={patch} />
           <CardDesignSection cfg={draft} patch={patch} eventName={name} />
           <ScenarioSection cfg={draft} patch={patch} />

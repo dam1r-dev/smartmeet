@@ -138,6 +138,22 @@ NFC-карта события открывает `/e/{slug}/hub`. Данные �
 
 Новые необязательные поля `config` (настраиваются через `PUT /events/{slug}`): `date_text` (до 80 символов), `place` (до 140), `program` (до 40 пунктов `{time ≤20, title 1..140, speaker ≤80, note ≤200}`), `modules.public_participants` (по умолчанию `true`).
 
+### Галерея фото события
+
+Фото хранятся в таблице `event_photos` (байты в БД, не в `config`). Хаб отдаёт `photos: [{id, url, caption, width, height}]` — по `position`, затем `created_at`; `url` относительный (`/events/{slug}/photos/{id}`), клиент добавляет базовый адрес API.
+
+- `GET /events/{slug}/photos` — публичный список (как в хабе). Rate limit 1200/60 с на IP.
+- `GET /events/{slug}/photos/{id}` — публично, сырое изображение, `Content-Type` по содержимому, `Cache-Control: public, max-age=86400, immutable`. Чужой/неизвестный id → `404`.
+- `POST /events/{slug}/photos` (`X-Admin-Token`, 30 запросов/мин с IP) — тело JSON `{"data_url": "data:image/jpeg;base64,...", "caption": "до 140"}` (multipart не используется: `python-multipart` не в зависимостях). Только jpeg/png/webp, проверка по сигнатуре (заявленный тип обязан совпасть); до 1,5 МБ после декодирования (`413`), не более 12 фото на событие (`409`), неверный тип/сигнатура `415`, битый data URL `422`. Ответ `201`: `PhotoOut`. Размеры `width`/`height` берутся из заголовка файла (могут быть `null`).
+- `PATCH /events/{slug}/photos/{id}` (admin) — `{"caption"?: str|null, "position"?: int}`; `position` — новый индекс в списке (0..n-1), остальные сдвигаются.
+- `DELETE /events/{slug}/photos/{id}` (admin) → `204`.
+
+### Новые поля `config`
+
+- `event_date` — `YYYY-MM-DD` или `null` (проверяется как календарная дата). Хаб подсвечивает в программе «Сейчас»/«Далее», если сегодня этот день и у пунктов время `HH:MM`.
+- `media_url` (https, до 500) и `media_label` (до 60; по умолчанию на странице «Все фото и видео») — кнопка на ссылку Google Drive / Яндекс Диск и т. п. Пустая строка → `null`.
+- `winners` — до 3 записей `{place: 1|2|3 (уникально), team 1..80, project ≤140, members ≤200, prize ≤80}`, сохраняются отсортированными по месту. Пустой список — блок «Победители» не показывается.
+
 ## Telegram-уведомления о мэтчах
 
 `GET /me` дополнительно возвращает `telegram_link` (`https://t.me/<bot>?start=<код>` или `null`, если бот не настроен) и `telegram_connected` (участник уже привязал чат). Код в ссылке — отдельный одноразовый `tg_link_code`, не токен входа.

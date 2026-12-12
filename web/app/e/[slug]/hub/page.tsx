@@ -1,9 +1,9 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ApiError, getHub, getToken, type HubData, type HubParticipant, type Material } from "@/lib/api";
+import { ApiError, getHub, getToken, photoSrc, type EventConfig, type HubData, type HubParticipant, type Material, type Photo, type ProgramItem, type Winner } from "@/lib/api";
 import { ErrorBox, Logo, Spinner } from "@/components/ui";
 import { ThemeScope } from "@/components/ThemeScope";
 import { MATERIAL_LABEL, MaterialIcon, safeUrl } from "@/components/MaterialIcon";
@@ -103,6 +103,181 @@ function People({ list, total }: { list: HubParticipant[]; total: number }) {
   );
 }
 
+/* ---------- Галерея + лайтбокс ---------- */
+function Lightbox({ photos, index, onClose, onIndex }: { photos: Photo[]; index: number; onClose: () => void; onIndex: (i: number) => void }) {
+  const n = photos.length;
+  const prev = useCallback(() => onIndex((index - 1 + n) % n), [index, n, onIndex]);
+  const next = useCallback(() => onIndex((index + 1) % n), [index, n, onIndex]);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowLeft") prev();
+      else if (e.key === "ArrowRight") next();
+    };
+    window.addEventListener("keydown", h);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", h);
+      document.body.style.overflow = overflow;
+    };
+  }, [onClose, prev, next]);
+  const ph = photos[index];
+  const btn = "grid h-11 w-11 place-items-center rounded-full bg-white/10 text-xl text-white backdrop-blur transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white";
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Просмотр фото" className="fixed inset-0 z-50 flex flex-col bg-black/95" onClick={onClose}>
+      <div className="flex items-center justify-between p-3 text-sm text-white/70">
+        <span>{index + 1} / {n}</span>
+        <button type="button" aria-label="Закрыть" onClick={onClose} className={btn}>✕</button>
+      </div>
+      <div className="relative flex min-h-0 flex-1 items-center justify-center px-2" onClick={(e) => e.stopPropagation()}>
+        {n > 1 && <button type="button" aria-label="Предыдущее фото" onClick={prev} className={`${btn} absolute left-2 z-10`}>‹</button>}
+        <img src={photoSrc(ph.url)} alt={ph.caption || `Фото ${index + 1}`} className="max-h-full max-w-full rounded-lg object-contain" />
+        {n > 1 && <button type="button" aria-label="Следующее фото" onClick={next} className={`${btn} absolute right-2 z-10`}>›</button>}
+      </div>
+      <p className="min-h-[3.5rem] px-6 py-4 text-center text-sm text-white/90" onClick={(e) => e.stopPropagation()}>{ph.caption}</p>
+    </div>
+  );
+}
+
+function Gallery({ photos }: { photos: Photo[] }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const [first, ...rest] = photos;
+  const thumb = (ph: Photo, i: number, cls: string) => (
+    <button key={ph.id} type="button" onClick={() => setOpen(i)} aria-label={ph.caption ? `Открыть фото: ${ph.caption}` : `Открыть фото ${i + 1}`} className="group relative block w-full overflow-hidden rounded-2xl border border-line">
+      <img src={photoSrc(ph.url)} alt={ph.caption || `Фото ${i + 1}`} loading="lazy" className={`${cls} w-full object-cover transition duration-300 group-hover:scale-[1.03]`} />
+    </button>
+  );
+  return (
+    <section aria-label="Фото с мероприятия" className="space-y-2">
+      {thumb(first, 0, "aspect-[16/9]")}
+      {rest.length > 0 && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {rest.map((ph, i) => thumb(ph, i + 1, "aspect-[4/3]"))}
+        </div>
+      )}
+      {open !== null && <Lightbox photos={photos} index={open} onClose={() => setOpen(null)} onIndex={setOpen} />}
+    </section>
+  );
+}
+
+function MediaLink({ cfg, finished }: { cfg: EventConfig; finished: boolean }) {
+  const href = safeUrl(cfg.media_url ?? "");
+  if (!href) return null;
+  const label = cfg.media_label?.trim() || "Все фото и видео";
+  return (
+    <a
+      href={href} target="_blank" rel="noopener noreferrer" aria-label={`${label} (откроется в новой вкладке)`}
+      className={`flex w-full items-center justify-center gap-2 rounded-xl text-center ${finished ? "btn-accent py-4 text-base" : "btn-ghost py-3 text-sm"}`}
+    >
+      <span aria-hidden="true">📁</span> {label} <span aria-hidden="true">↗</span>
+    </a>
+  );
+}
+
+/* ---------- Победители ---------- */
+const PODIUM: Record<1 | 2 | 3, { medal: string; color: string; order: string; lift: string }> = {
+  1: { medal: "🥇", color: "#ffd166", order: "", lift: "py-6" },
+  2: { medal: "🥈", color: "#c9d3e3", order: "", lift: "" },
+  3: { medal: "🥉", color: "#d98f5c", order: "", lift: "" },
+};
+
+function Podium({ winners }: { winners: Winner[] }) {
+  const list = [...winners].sort((a, b) => a.place - b.place);
+  return (
+    <section className="neon-card space-y-4 p-5" aria-label="Победители">
+      <h2 className="text-center font-display text-lg font-semibold">🏆 Победители</h2>
+      <ol className="flex flex-col gap-3" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {list.map((w) => {
+          const st = PODIUM[w.place];
+          return (
+            <li
+              key={w.place}
+              className={`min-w-0 rounded-2xl border bg-[#0D1B4A] p-4 text-center ${st.order} ${st.lift}`}
+              style={{ borderColor: st.color, boxShadow: `0 0 24px -12px ${st.color}` }}
+            >
+              <div className="text-3xl" aria-hidden="true">{st.medal}</div>
+              <div className="sr-only">{w.place} место</div>
+              <div className={`mt-1 break-words font-display font-bold leading-tight ${w.place === 1 ? "text-2xl" : "text-xl"}`} style={{ color: st.color }}>{w.team}</div>
+              {w.project && <div className="mt-1.5 break-words text-sm text-ink">{w.project}</div>}
+              {w.members && <div className="mt-1 break-words text-xs text-ink3">{w.members}</div>}
+              {w.prize && <div className="mt-2.5 inline-block rounded-full border px-3 py-1 text-xs font-semibold" style={{ borderColor: st.color, color: st.color }}>{w.prize}</div>}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/* ---------- Программа с отметкой «Сейчас» ---------- */
+function minutesOf(t: string): number | null {
+  const m = /^\s*(\d{1,2}):(\d{2})/.exec(t);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const mi = Number(m[2]);
+  return h < 24 && mi < 60 ? h * 60 + mi : null;
+}
+
+function localIsoDate(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Индексы текущего и следующего пунктов; null, если сегодня не день события. */
+function nowAndNext(program: ProgramItem[], eventDate: string | null, now: Date): { current: number; next: number } | null {
+  if (!eventDate || eventDate !== localIsoDate(now)) return null;
+  const mins = now.getHours() * 60 + now.getMinutes();
+  let current = -1;
+  let next = -1;
+  program.forEach((it, i) => {
+    const t = minutesOf(it.time);
+    if (t === null) return;
+    if (t <= mins) {
+      if (current === -1 || t >= (minutesOf(program[current].time) ?? -1)) current = i;
+    } else if (next === -1 || t < (minutesOf(program[next].time) ?? 1e9)) next = i;
+  });
+  // последний пункт не горит «Сейчас» вечно: через 2 часа после его начала программа считается завершённой
+  if (current !== -1 && next === -1 && mins - (minutesOf(program[current].time) ?? mins) > 120) current = -1;
+  return { current, next };
+}
+
+function Program({ program, eventDate }: { program: ProgramItem[]; eventDate: string | null }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!eventDate) return;
+    const t = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(t);
+  }, [eventDate]);
+  const mark = nowAndNext(program, eventDate, now);
+  return (
+    <Section title="Программа">
+      <ol className="space-y-0" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {program.map((it, i) => {
+          const isNow = mark?.current === i;
+          const isNext = mark?.next === i;
+          return (
+            <li key={i} className="flex gap-3" aria-current={isNow ? "step" : undefined}>
+              <div className={`w-14 shrink-0 pt-0.5 text-right font-display text-sm font-semibold ${isNow ? "text-ink" : "text-cyan"}`}>{it.time}</div>
+              <div className="relative min-w-0 flex-1 border-l border-line pb-4 pl-4 last:pb-0">
+                <span aria-hidden="true" className={`absolute top-1.5 rounded-full bg-cyan ${isNow ? "-left-[7px] h-3.5 w-3.5 animate-pulse" : "-left-[5px] h-2.5 w-2.5"} ${isNext ? "opacity-60" : ""}`} />
+                <div className={isNow ? "-mt-1 rounded-xl border border-cyan bg-[color-mix(in_srgb,var(--cyan)_12%,transparent)] px-3 py-2" : ""}>
+                  {(isNow || isNext) && (
+                    <span className={`mb-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest ${isNow ? "btn-accent" : "border border-line text-ink3"}`}>{isNow ? "Сейчас" : "Далее"}</span>
+                  )}
+                  <div className="text-[15px] font-medium leading-snug">{it.title}</div>
+                  {it.speaker && <div className="mt-0.5 text-sm text-ink2">{it.speaker}</div>}
+                  {it.note && <div className="mt-0.5 text-xs text-ink3">{it.note}</div>}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </Section>
+  );
+}
+
 export default function HubPage() {
   const { slug } = useParams<{ slug: string }>();
   const [hub, setHub] = useState<HubData | null>(null);
@@ -158,23 +333,10 @@ export default function HubPage() {
   const finished = cfg.phase === "finished";
   const meta = [cfg.date_text, cfg.place].filter(Boolean).join(" · ");
   const media = hub.materials.length > 0 ? <Media items={hub.materials} /> : null;
-  const program = cfg.program.length > 0 && (
-    <Section title="Программа">
-      <ol className="space-y-0" style={{ listStyle: "none", margin: 0, padding: 0 }}>
-        {cfg.program.map((it, i) => (
-          <li key={i} className="flex gap-3">
-            <div className="w-14 shrink-0 pt-0.5 text-right font-display text-sm font-semibold text-cyan">{it.time}</div>
-            <div className="relative min-w-0 flex-1 border-l border-line pb-4 pl-4 last:pb-0">
-              <span aria-hidden="true" className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full bg-cyan" />
-              <div className="text-[15px] font-medium leading-snug">{it.title}</div>
-              {it.speaker && <div className="mt-0.5 text-sm text-ink2">{it.speaker}</div>}
-              {it.note && <div className="mt-0.5 text-xs text-ink3">{it.note}</div>}
-            </div>
-          </li>
-        ))}
-      </ol>
-    </Section>
-  );
+  const program = cfg.program.length > 0 && <Program program={cfg.program} eventDate={cfg.event_date} />;
+  const gallery = hub.photos.length > 0 && <Gallery photos={hub.photos} />;
+  const mediaLink = <MediaLink cfg={cfg} finished={finished} />;
+  const podium = cfg.winners.length > 0 && <Podium winners={cfg.winners} />;
 
   return (
     <ThemeScope config={cfg} className="space-y-5 pb-8">
@@ -204,7 +366,9 @@ export default function HubPage() {
         )}
       </div>
 
-      {finished ? <>{media}{program}</> : <>{program}{media}</>}
+      {gallery}
+      {mediaLink}
+      {finished ? <>{podium}{media}{program}</> : <>{program}{podium}{media}</>}
       {hub.participants && hub.participants.length > 0 && <People list={hub.participants} total={hub.participants_count} />}
 
       <footer className="pt-2 text-center text-xs text-ink3">

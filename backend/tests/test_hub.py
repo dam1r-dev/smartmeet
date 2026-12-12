@@ -75,3 +75,10 @@ def test_old_config_loads(client):
     mk(client, "ev")
     c = client.get("/events/ev").json()["config"]
     assert c["program"] == [] and c["date_text"] is None and c["place"] is None
+
+
+def test_hub_new_fields_defaults(client):
+    mk(client, "ev")
+    j = client.get("/events/ev/hub").json()
+    c = j["event"]["config"]
+    assert j["photos"] == [] and c["winners"] == [] and c["media_url"] is None and c["event_date"] is None

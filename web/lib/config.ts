@@ -113,6 +113,10 @@ export const DEFAULT_CONFIG: EventConfig = {
   tagline: null,
   date_text: null,
   place: null,
+  event_date: null,
+  media_url: null,
+  media_label: null,
+  winners: [],
   program: [],
   scenario: "conference",
   weights: { ...PRESETS.conference.weights },
@@ -140,6 +144,10 @@ export function withDefaults(c?: Partial<EventConfig> | null): EventConfig {
     tagline: c?.tagline ?? null,
     date_text: c?.date_text ?? null,
     place: c?.place ?? null,
+    event_date: c?.event_date ?? null,
+    media_url: c?.media_url ?? null,
+    media_label: c?.media_label ?? null,
+    winners: (c?.winners ?? []).map((w) => ({ place: w.place, team: w.team ?? "", project: w.project ?? null, members: w.members ?? null, prize: w.prize ?? null })),
     program: (c?.program ?? []).map((i) => ({ time: i.time ?? "", title: i.title ?? "", speaker: i.speaker ?? null, note: i.note ?? null })),
     scenario: c?.scenario ?? d.scenario,
     weights: { ...d.weights, ...(c?.weights ?? {}) },
@@ -172,6 +180,17 @@ export function validateConfig(c: EventConfig): string[] {
   if (c.tagline && c.tagline.length > 140) errs.push("Подпись: не более 140 символов");
   if (c.date_text && c.date_text.length > 80) errs.push("Дата: не более 80 символов");
   if (c.place && c.place.length > 140) errs.push("Место: не более 140 символов");
+  if (c.event_date && !/^\d{4}-\d{2}-\d{2}$/.test(c.event_date)) errs.push("Дата события в формате ГГГГ-ММ-ДД");
+  if (c.media_url && (!/^https:\/\/\S+$/.test(c.media_url) || c.media_url.length > 500)) errs.push("Ссылка на диск: только https://, до 500 символов");
+  if ((c.media_label ?? "").length > 60) errs.push("Текст кнопки диска: не более 60 символов");
+  if (c.winners.length > 3) errs.push("Победителей не более 3");
+  if (new Set(c.winners.map((w) => w.place)).size !== c.winners.length) errs.push("Победители: места не должны повторяться");
+  c.winners.forEach((w, i) => {
+    if (w.team.trim().length < 1 || w.team.length > 80) errs.push(`Победитель ${i + 1}: название команды от 1 до 80 символов`);
+    if ((w.project ?? "").length > 140) errs.push(`Победитель ${i + 1}: проект не более 140 символов`);
+    if ((w.members ?? "").length > 200) errs.push(`Победитель ${i + 1}: участники не более 200 символов`);
+    if ((w.prize ?? "").length > 80) errs.push(`Победитель ${i + 1}: приз не более 80 символов`);
+  });
   if (c.program.length > 40) errs.push("В программе может быть не более 40 пунктов");
   c.program.forEach((it, i) => {
     const t = it.title.trim();
@@ -300,6 +319,43 @@ export async function resizeCardImage(file: File): Promise<string> {
       q = Math.max(0.6, q - 0.05);
     }
     throw new Error("Изображение слишком тяжёлое, выберите другое");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Сжатие фото для галереи: до 1600px по длинной стороне, JPEG ~0.82 (серверный лимит 1.5 МБ). */
+export async function resizeGalleryPhoto(file: File): Promise<{ data_url: string; width: number; height: number }> {
+  if (!file.type.startsWith("image/")) throw new Error(`«${file.name}»: нужен файл-изображение`);
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error(`«${file.name}»: не удалось прочитать изображение`));
+      el.src = url;
+    });
+    const w0 = img.naturalWidth || 1600;
+    const h0 = img.naturalHeight || 1200;
+    let max = 1600;
+    let q = 0.82;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const k = Math.min(1, max / Math.max(w0, h0));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(w0 * k));
+      canvas.height = Math.max(1, Math.round(h0 * k));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Браузер не поддерживает обработку изображений");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const data = canvas.toDataURL("image/jpeg", q);
+      // base64 ≈ 4/3 от байт; лимит сервера 1.5 МБ
+      if ((data.length * 3) / 4 <= 1_400_000) return { data_url: data, width: canvas.width, height: canvas.height };
+      max = Math.round(max * 0.8);
+      q = Math.max(0.6, q - 0.05);
+    }
+    throw new Error(`«${file.name}»: слишком тяжёлое изображение`);
   } finally {
     URL.revokeObjectURL(url);
   }

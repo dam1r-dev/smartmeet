@@ -1,6 +1,6 @@
 import re
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -113,6 +113,26 @@ class ProgramItem(BaseModel):
         return v.strip() if isinstance(v, str) else v
 
 
+class Winner(BaseModel):
+    place: Literal[1, 2, 3]
+    team: str = Field(min_length=1, max_length=80)
+    project: Optional[str] = Field(default=None, max_length=140)
+    members: Optional[str] = Field(default=None, max_length=200)
+    prize: Optional[str] = Field(default=None, max_length=80)
+
+    @field_validator("team", "project", "members", "prize", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+        return v
+
+    @field_validator("project", "members", "prize")
+    @classmethod
+    def _blank_to_none(cls, v):
+        return v or None
+
+
 class EventConfig(BaseModel):
     card_design: CardDesign = Field(default_factory=CardDesign)
     phase: Literal["live", "finished"] = "live"
@@ -123,6 +143,10 @@ class EventConfig(BaseModel):
     tagline: Optional[str] = Field(default=None, max_length=140)
     date_text: Optional[str] = Field(default=None, max_length=80)
     place: Optional[str] = Field(default=None, max_length=140)
+    event_date: Optional[str] = Field(default=None, max_length=10)  # ISO YYYY-MM-DD, для подсветки «Сейчас» в программе
+    media_url: Optional[str] = Field(default=None, max_length=500)  # ссылка на диск/альбом (https)
+    media_label: Optional[str] = Field(default=None, max_length=60)
+    winners: list[Winner] = Field(default_factory=list, max_length=3)
     program: list[ProgramItem] = Field(default_factory=list, max_length=40)
     scenario: Scenario = "conference"
     weights: Weights = Field(default_factory=Weights)
@@ -144,6 +168,41 @@ class EventConfig(BaseModel):
         if v is not None and not _LOGO.match(v):
             raise ValueError("logo must be a data:image base64 URI or https URL")
         return v
+
+    @field_validator("event_date", "media_url", "media_label", mode="before")
+    @classmethod
+    def _blank_to_none(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            return v or None
+        return v
+
+    @field_validator("event_date")
+    @classmethod
+    def _event_date(cls, v):
+        if v is not None:
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+                raise ValueError("event_date must be YYYY-MM-DD")
+            try:
+                date.fromisoformat(v)
+            except ValueError:
+                raise ValueError("event_date must be a valid date")
+        return v
+
+    @field_validator("media_url")
+    @classmethod
+    def _media_url(cls, v):
+        if v is not None and (not v.startswith("https://") or len(v) <= len("https://") or any(c.isspace() for c in v)):
+            raise ValueError("media_url must be an https:// URL")
+        return v
+
+    @field_validator("winners")
+    @classmethod
+    def _winners(cls, v):
+        places = [w.place for w in v]
+        if len(set(places)) != len(places):
+            raise ValueError("winner places must be unique")
+        return sorted(v, key=lambda w: w.place)
 
     @field_validator("goals")
     @classmethod
@@ -380,11 +439,43 @@ class HubParticipant(BaseModel):
     card_code: Optional[str] = None
 
 
+class PhotoOut(BaseModel):
+    id: uuid.UUID
+    url: str  # относительный путь: /events/{slug}/photos/{id}
+    caption: Optional[str] = None
+    width: Optional[int] = None
+    height: Optional[int] = None
+
+
+class PhotoIn(BaseModel):
+    data_url: str = Field(max_length=2_300_000)
+    caption: Optional[str] = Field(default=None, max_length=140)
+
+    @field_validator("caption", mode="before")
+    @classmethod
+    def _cap(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            return v or None
+        return v
+
+
+class PhotoPatch(BaseModel):
+    caption: Optional[str] = Field(default=None, max_length=140)
+    position: Optional[int] = Field(default=None, ge=0, le=1000)
+
+    @field_validator("caption", mode="before")
+    @classmethod
+    def _cap(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+
 class HubOut(BaseModel):
     event: EventOut
     participants_count: int
     participants: Optional[list[HubParticipant]] = None  # None, если организатор скрыл список
     materials: list[MaterialOut] = Field(default_factory=list)
+    photos: list[PhotoOut] = Field(default_factory=list)
 
 
 class CardLink(BaseModel):
