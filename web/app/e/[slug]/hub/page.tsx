@@ -299,7 +299,7 @@ export default function HubPage() {
     setJoined(!!getToken(slug));
     load();
     // кнопка карты — только если карта включена и настроена (есть план или зоны)
-    getMap(slug).then((m) => setMapOn(m.enabled && (m.zones.length > 0 || !!m.plan_url))).catch(() => setMapOn(false));
+    getMap(slug).then((m) => setMapOn(m.enabled)).catch(() => setMapOn(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 

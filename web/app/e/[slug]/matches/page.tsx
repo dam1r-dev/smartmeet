@@ -35,6 +35,9 @@ export default function MatchesPage() {
       <header className="flex items-center justify-between pt-1">
         <Logo size="text-xl" />
         <div className="flex shrink-0 gap-1.5">
+          <Link href={`/e/${slug}/hub`} aria-label="О событии" className="btn-ghost whitespace-nowrap rounded-full px-3 py-2 text-[13px]">
+            📅
+          </Link>
           <Link href={`/e/${slug}/profile`} className="btn-ghost whitespace-nowrap rounded-full px-3 py-2 text-[13px]">
             ✏️ Моя анкета
           </Link>

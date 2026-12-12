@@ -53,7 +53,7 @@ export default function FeedPage() {
 
   useEffect(() => {
     getEvent(slug).then(setEvent).catch(() => {});
-    getMap(slug).then((m) => setHasMap(m.enabled && (m.zones.length > 0 || !!m.plan_url))).catch(() => {});
+    getMap(slug).then((m) => setHasMap(m.enabled)).catch(() => {});
     try {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setWelcomeSeen(localStorage.getItem(`smartmeet:feedwelcome:${slug}`) === "1");
@@ -94,7 +94,13 @@ export default function FeedPage() {
         position={recs && top ? { i: total - recs.length + 1, total } : undefined}
       >
         <div style={{ position: "relative", zIndex: 2, paddingBottom: 8 }}>
-          <div className="flex gap-2 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none] [&>*]:shrink-0">
+          <div className="flex flex-wrap gap-2 px-4 pb-2 pt-1">
+            <Link
+              href={`/e/${slug}/hub`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-[13px] font-semibold text-white backdrop-blur transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              📅 О событии
+            </Link>
             <Link
               href={`/e/${slug}/profile`}
               className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-[13px] font-semibold text-white backdrop-blur transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
@@ -115,7 +121,7 @@ export default function FeedPage() {
                 className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-[13px] font-semibold text-white backdrop-blur transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M7 10h4M7 14h2M15 10.5a2.5 2.5 0 1 1 0 .01" /></svg>
-                Моя карта
+                Моя визитка
               </Link>
             )}
           </div>
