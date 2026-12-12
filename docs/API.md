@@ -97,11 +97,24 @@ X-Participant-Token: <token>
   {
     "participant": PublicProfile,
     "score": 0.82,
+    "percent": 82,
+    "factors": [
+      {"key": "mutual", "label": "Взаимная польза", "score": 0.9, "weight": 0.44, "detail": "Вам подходит 88% · вы им 92%"},
+      {"key": "interest", "label": "Общие интересы", "score": 0.7, "weight": 0.16, "detail": "Общие: AI, EdTech"},
+      {"key": "goal", "label": "Цели совпадают", "score": 1.0, "weight": 0.2, "detail": "команда ↔ команда"}
+    ],
+    "breakdown": {"mutual": 0.9, "interest": 0.7, "goal": 1.0},
     "reason": "Вы ищете ML-инженера, а Алия ищет фронтенд-разработчика.",
     "icebreaker": "Привет! Ты ещё ищешь фронтенд в команду?"
   }
 ]
 ```
+
+#### Честный процент совпадения (`percent`, `factors`)
+`percent = round(100 * score)`, `score` — взвешенная сумма факторов (каждый 0..1), без случайности и накрутки. Факторы:
+`mutual` (взаимная польза: семантика offer(A)→seek(B) и offer(B)→seek(A), геометрическое среднее — односторонний мэтч ниже), `interest` (0.5·Jaccard тегов + 0.5·сходство эмбеддингов интересов), `goal` (таблица совместимости целей, зависит от сценария), `skills` (навыки одного в «ищу»/тегах другого, вес 0.10), `level` (уровни по цели: ментор↔менти — нужен разрыв, команда/кофаундер — близкий уровень; для `job`↔`hire` и инвесторов фактор не считается; вес 0.05), `format` (формат работы и общий язык, вес 0.05), `answers` (одинаковые ответы на select-поля организатора, вес 0.05).
+Если у пары нет данных для фактора (поле не заполнено у одного из участников), фактор **исключается**, а веса остальных нормируются (в `factors[].weight` сумма = 1). Старые анкеты без новых полей оцениваются только по `mutual`/`interest`(если есть интересы)/`goal`. Веса большой тройки (`mutual`/`interest`/`goal`) берутся из сценария/весов события и нормируются на 1, малые факторы добавляются сверху.
+Калибровка косинуса в 0..1: `clip((cos - floor) / (ceil - floor), 0, 1)`; `hash`: mutual 0.0..0.45, interest 0.0..0.6; `e5`: mutual 0.80..0.90, interest 0.85..0.97 (у e5 несвязанные тексты дают cos ≈ 0.81–0.84). `breakdown` оставлен для совместимости. Порядок выдачи — MMR (разнообразие) по этому же score.
 
 ### `POST /likes`
 Запрос: `{"target_id": "uuid", "action": "like"}` или `"action": "skip"`.
@@ -112,6 +125,15 @@ X-Participant-Token: <token>
 
 ### `GET /matches`
 Ответ `200`: `[{"participant": PublicProfile, "contacts": Contacts}]`, новые сверху.
+
+### Дополнительные поля анкеты (необязательные)
+В `ParticipantCreate` (`POST /events/{slug}/participants`, `PUT /me`) и `PublicProfile`: `level` (`student|junior|middle|senior|lead|founder|null`), `skills` (до 12 тегов, каждый до 30 символов), `languages` (до 5, каждый до 20; `kk|ru|en` приводятся к нижнему регистру), `work_format` (`offline|online|hybrid|null`), `bio` (до 280). Старые участники отдаются с `null`/`[]`. Навыки добавляются в текст `offer` при расчёте вектора.
+
+### Аватарки
+- `PUT /me/avatar` (токен участника, лимит 20/мин): `{"data_url": "data:image/(jpeg|png|webp);base64,..."}`, ≤ 600 КБ после декодирования, проверка сигнатуры; `200 {"avatar_url": "/participants/{id}/avatar?v=N"}`; `413` слишком большой, `415` тип/сигнатура, `422` base64.
+- `DELETE /me/avatar` → `{"avatar_url": null}`.
+- `GET /participants/{id}/avatar` (публичный): байты, `Content-Type`, `Cache-Control: public, max-age=31536000, immutable` (версия в `?v=`); `404`, если аватарки нет.
+- `PublicProfile.avatar_url` — относительный URL или `null` (версия хранится в `participants.avatar_version`, N+1 нет). Клиент добавляет базу API (`avatarSrc()`).
 
 ### `GET /health`
 Ответ `200`: `{"status": "ok"}`.
@@ -176,6 +198,25 @@ NFC-карта события открывает `/e/{slug}/hub`. Данные �
 - `partners`: `items` до 24 × `{name 1..60, logo_url (https)|null, photo_id|null, url (https)|null}`.
 
 **`hub_style`**: `bg`, `bg2` (если задан — градиент `bg → bg2`), `accent2`, `text` — `#rrggbb` или `null`; `card` `glass|solid|outline` (по умолчанию `glass`); `radius` `sm|md|lg` (`lg`); `font` `default|rounded|serif` (`default`, только системные шрифты). Пустой объект допустим (все значения по умолчанию).
+
+## Карта мероприятия и активность
+
+Живая карта: зоны на плане, кто где находится, мэтчи линиями. Контакты и токены в ответах не отдаются.
+
+| Метод и путь | Доступ | Описание |
+|---|---|---|
+| `GET /events/{slug}/map` | публичный | `{enabled, plan_url, zones[{id,name,emoji?,x,y,color?}], show_matches, nodes[{id,name,role,avatar_url,zone_id,card_code}], edges[{a,b}], counts{zone_id:n}, total, updated_at}`. До 300 узлов; скрытые участники (`map_visible=false`) не включаются; `edges` — только взаимные лайки (и только если `show_matches`); отметка старше 3 часов считается истёкшей (`zone_id=null`). Боты включены. |
+| `PUT /events/{slug}/map` | `X-Admin-Token` | `{zones?, show_matches?, enabled?}` (любое поле можно опустить). До 20 зон; `id` — `^[a-z0-9_-]{1,24}$`, уникальный; `name` ≤ 40; `emoji` ≤ 4; `x`,`y` — 0..100 (% плана); `color` — `#rrggbb`. Отметки в удалённых зонах снимаются. Возвращает карту. |
+| `PUT /events/{slug}/map/plan` | `X-Admin-Token` | `{data_url}`: jpeg/png/webp до 2 МБ, тип проверяется по сигнатуре (415/413/422). Возвращает карту. |
+| `DELETE /events/{slug}/map/plan` | `X-Admin-Token` | Убирает план (204). |
+| `GET /events/{slug}/map/plan` | публичный | Байты плана; `plan_url` из карты содержит `?v=<версия>`, кэш `immutable`. |
+| `POST /me/checkin` | `X-Participant-Token` | `{zone_id}`; `null` — «Ушёл». Неизвестная зона — 422, карта выключена — 409. Лимит 30/мин. Счётчик `checkins_count` растёт только при смене зоны или после истечения прежней отметки. |
+| `GET /me/map-state` | участник | `{zone_id, visible}` — текущая отметка и видимость. |
+| `POST /me/map-visibility` | участник | `{visible}` — показывать ли меня на карте (по умолчанию да). |
+| `GET /me/activity` | участник | `{score 0..100, rank, total, breakdown[{label,value,points,max_points}]}`. Баллы: заполненность анкеты до 30, лайки по 2 (до 20), взаимные мэтчи по 8 (до 25), отметки «Я здесь» по 5 (до 15), Telegram 10. Боты в рейтинге не участвуют. |
+| `GET /events/{slug}/activity/top` | `X-Admin-Token` | Топ-10 `[{name, score}]` для награды NFC-картой мероприятия. |
+
+Блок хаба `{"id": "map", "type": "map"}` (встроенный, не более одного) — кнопка «Карта мероприятия» на странице события; в раскладке по умолчанию стоит после кнопки входа. Веб: `/e/{slug}/map`, режим для большого экрана — `/e/{slug}/map?screen=1`.
 
 ## Telegram-уведомления о мэтчах
 

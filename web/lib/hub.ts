@@ -7,7 +7,7 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 const BLOCK_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const COUNTDOWN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
-export const BUILTIN_TYPES: HubBuiltinType[] = ["hero", "cta", "gallery", "media_button", "program", "winners", "materials", "participants"];
+export const BUILTIN_TYPES: HubBuiltinType[] = ["hero", "cta", "gallery", "media_button", "program", "winners", "materials", "participants", "map"];
 export const CUSTOM_TYPES: HubBlockType[] = ["text", "video", "image", "button", "countdown", "faq", "partners"];
 export const ALL_BLOCK_TYPES: HubBlockType[] = [...BUILTIN_TYPES, ...CUSTOM_TYPES];
 
@@ -20,6 +20,7 @@ export const BLOCK_META: Record<HubBlockType, { label: string; icon: string; hin
   winners: { label: "Победители", icon: "🏆", hint: "Из раздела «Победители»" },
   materials: { label: "Материалы", icon: "📎", hint: "Фото, видео и ссылки события" },
   participants: { label: "Участники", icon: "👥", hint: "Публичный список участников" },
+  map: { label: "Карта мероприятия", icon: "🗺️", hint: "Кнопка на живую карту (раздел «Карта мероприятия» в кабинете)" },
   text: { label: "Текст", icon: "📝", hint: "Абзацы простого текста" },
   video: { label: "Видео", icon: "▶️", hint: "YouTube, Vimeo или файл .mp4" },
   image: { label: "Картинка", icon: "🌄", hint: "Из галереи или по ссылке" },
@@ -39,7 +40,9 @@ export function defaultBlocks(phase: Phase): HubBlock[] {
     phase === "finished"
       ? ["hero", "cta", "gallery", "media_button", "winners", "materials", "program", "participants"]
       : ["hero", "cta", "gallery", "media_button", "program", "winners", "materials", "participants"];
-  return order.map((type) => ({ id: type, type }));
+  const blocks: HubBlock[] = order.map((type) => ({ id: type, type }));
+  blocks.splice(2, 0, { id: "map", type: "map" }); // кнопка карты — сразу после кнопки входа
+  return blocks;
 }
 
 export function newBlockId(type: string, existing: string[]): string {

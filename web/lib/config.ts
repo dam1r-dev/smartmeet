@@ -375,3 +375,15 @@ export async function resizeGalleryPhoto(file: File): Promise<{ data_url: string
     URL.revokeObjectURL(url);
   }
 }
+
+// ---- подсказки для анкеты участника (быстрый выбор) ----
+export const INTEREST_SUGGESTIONS = [
+  "AI", "ML", "Data Science", "Web", "Mobile", "Backend", "Frontend", "DevOps", "Cybersecurity", "GameDev",
+  "Blockchain", "FinTech", "EdTech", "HealthTech", "GreenTech", "E-commerce", "SaaS", "Design", "UX/UI", "Product",
+  "Marketing", "Sales", "Startups", "Investments", "Hardware", "IoT", "Robotics", "Open Source", "Career", "Hackathons",
+];
+export const SKILL_SUGGESTIONS = [
+  "Python", "JavaScript", "TypeScript", "React", "Next.js", "Node.js", "Java", "Go", "C#", "Kotlin", "Swift", "Flutter",
+  "SQL", "PostgreSQL", "Docker", "Kubernetes", "AWS", "Figma", "PyTorch", "TensorFlow", "LLM", "Excel", "Power BI",
+  "SEO", "SMM", "Copywriting", "Public speaking", "Project management",
+];

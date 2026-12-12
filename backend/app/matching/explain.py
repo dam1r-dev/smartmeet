@@ -25,13 +25,14 @@ def clip(s: str, n: int = MAX_FIELD) -> str:
 
 
 class Explainer(Protocol):
-    def explain(self, me: dict, other: dict) -> tuple[str, str]:
-        """Принимает dict с name, role, offer, seek, interests, goal. Возвращает (reason, icebreaker)."""
+    def explain(self, me: dict, other: dict, factors: list[dict] | None = None) -> tuple[str, str]:
+        """Принимает dict с name, role, offer, seek, interests, goal (+ skills, level, languages, work_format)
+        и список факторов скоринга. Возвращает (reason, icebreaker)."""
         ...
 
 
 class TemplateExplainer:
-    def explain(self, me: dict, other: dict) -> tuple[str, str]:
+    def explain(self, me: dict, other: dict, factors: list[dict] | None = None) -> tuple[str, str]:
         name = clip(other["name"], 40)
         parts = [f"Вы ищете {clip(me['seek'])}, а {name} предлагает {clip(other['offer'])}."]
         if other.get("goal") == "other":
@@ -47,6 +48,13 @@ class TemplateExplainer:
             parts.append("Общие интересы: " + ", ".join(common[:3]) + ".")
         else:
             parts.append(f"{name} ищет {clip(other['seek'])}.")
+        # дополнительные факты из новых полей анкеты (только если данные есть у обоих)
+        fx = {f["key"]: f for f in (factors or [])}
+        sk = [clip(x, 30) for x in other.get("skills", [])]
+        if "skills" in fx and sk and fx["skills"]["score"] > 0:
+            parts.append("Навыки: " + ", ".join(sk[:3]) + ".")
+        if "format" in fx and fx["format"]["score"] >= 1.0 and fx["format"].get("detail"):
+            parts.append(fx["format"]["detail"] + ".")
         reason = " ".join(parts)
         if common:
             ice = f"Привет, {name}! Я тоже интересуюсь темой «{common[0]}». Расскажешь, чем занимаешься?"

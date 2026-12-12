@@ -34,8 +34,15 @@ def init_db(eng=None):
         conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS card_code VARCHAR(12)"))
         conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS tg_chat_id BIGINT"))
         conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS tg_link_code VARCHAR(24)"))
+        for ddl in ("level VARCHAR(12)", "skills JSON", "languages JSON", "work_format VARCHAR(10)", "bio VARCHAR(280)",
+                    "avatar_version INTEGER"):
+            conn.execute(text(f"ALTER TABLE participants ADD COLUMN IF NOT EXISTS {ddl}"))
         conn.execute(text("UPDATE participants SET tg_link_code = substr(md5(random()::text || id::text), 1, 16) WHERE tg_link_code IS NULL"))
         conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_participants_tg_link_code ON participants (tg_link_code)"))
+    # карта события
+    with eng.begin() as conn:
+        conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS map_visible BOOLEAN NOT NULL DEFAULT TRUE"))
+        conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS checkins_count INTEGER NOT NULL DEFAULT 0"))
     # коды карт для участников, зарегистрированных до появления карт
     from .cardcode import random_code
 

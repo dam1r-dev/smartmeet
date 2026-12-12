@@ -16,8 +16,8 @@ from ..models import Event, EventPhoto, Like, Material, Participant
 from ..schemas import (AdminOut, AdminParticipant, AdminStats, CardLink, EventConfig, EventCreate, EventCreated,
                        EventOut, EventUpdate, HubOut, HubParticipant, JoinOut, MaterialIn, MaterialOut, ParticipantCreate, PhotoIn, PhotoOut,
                        PhotoPatch, PreviewIn, PreviewOut, normalize_config)
-from ..service import (compute_vectors, contacts_of, event_config, event_out, public,
-                       recommendations_for)
+from ..service import (compute_vectors, contacts_of, event_config, event_out, profile_extras, public,
+                       recommendations_for, select_fields_of)
 
 router = APIRouter()
 
@@ -92,7 +92,7 @@ def join(slug: str, body: ParticipantCreate, db: Session = Depends(get_session))
     if db.scalar(select(func.count()).select_from(Participant).where(Participant.event_id == e.id)) >= cfg.max_participants:
         raise HTTPException(409, "event is full")
     _validate_answers(cfg, body)
-    o, s, i = compute_vectors(body.offer, body.seek, body.interests, body.role)
+    o, s, i = compute_vectors(body.offer, body.seek, body.interests, body.role, body.skills)
     token = new_token()
     code = random_code()
     while db.scalar(select(Participant.id).where(Participant.card_code == code)):
@@ -102,7 +102,7 @@ def join(slug: str, body: ParticipantCreate, db: Session = Depends(get_session))
         seek=body.seek.strip(), interests=body.interests, goal=body.goal, goal_text=body.goal_text,
         contacts={k: v for k, v in body.contacts.model_dump().items() if v},
         answers=body.answers, token_hash=hash_token(token), card_code=code,
-        offer_vec=o, seek_vec=s, interest_vec=i,
+        offer_vec=o, seek_vec=s, interest_vec=i, **profile_extras(body),
     )
     db.add(p)
     db.commit()
@@ -296,5 +296,6 @@ def preview(body: PreviewIn, e: Event = Depends(admin_event), db: Session = Depe
     if len(people) < 2:
         return PreviewOut(viewer=public(people[me]))
     cfg = normalize_config(body.config)
-    recs = recommendations_for(people, me, set(), body.limit, cfg.weights.as_tuple(), cfg.scenario)
+    recs = recommendations_for(people, me, set(), body.limit, cfg.weights.as_tuple(), cfg.scenario,
+                              select_fields_of(cfg))
     return PreviewOut(viewer=public(people[me]), recommendations=recs)

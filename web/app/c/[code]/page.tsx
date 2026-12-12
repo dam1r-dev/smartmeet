@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   ApiError, clearToken, getCard, getToken, sendLike,
+  FORMAT_LABELS, LANG_LABELS, LEVEL_LABELS,
   type CardOut, type FormField, type Match, type Material, type PublicProfile,
 } from "@/lib/api";
 import { goalShort } from "@/lib/config";
@@ -14,6 +15,7 @@ import { copyText } from "@/lib/clipboard";
 import { useOrigin } from "@/lib/useOrigin";
 import { ContactLinks } from "@/components/ui";
 import { ThemeScope } from "@/components/ThemeScope";
+import { Avatar, AvatarFace } from "@/components/Avatar";
 import { MatchOverlay } from "@/components/MatchOverlay";
 import { MATERIAL_LABEL, MaterialIcon, safeUrl } from "@/components/MaterialIcon";
 import "@/components/feed-themes.css";
@@ -276,29 +278,57 @@ function answerChips(p: PublicProfile, fields?: FormField[]) {
 function ProfileSummary({ card }: { card: CardOut }) {
   const p = card.participant;
   const chip = "rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-[#c3d3f4]";
+  const skillChip = "rounded-full border border-[var(--a)]/50 bg-[var(--a)]/15 px-2.5 py-1 text-[11px] font-medium text-white";
+  const roleLine = [p.role, p.level ? LEVEL_LABELS[p.level] : null].filter(Boolean).join(" · ");
+  const meta = [
+    ...(p.languages ?? []).map((l) => LANG_LABELS[l] ?? l),
+    p.work_format ? FORMAT_LABELS[p.work_format] : null,
+  ].filter(Boolean);
+  const answers = answerChips(p, card.event.config.fields);
   return (
-    <section className="panel" aria-label={`Профиль: ${p.name}`}>
-      <div className="flex items-center gap-3">
-        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--a)] text-lg font-bold text-white" aria-hidden="true">{initial(p.name)}</div>
-        <div className="min-w-0">
-          <h1 className="truncate font-display text-xl font-semibold leading-tight">{p.name}</h1>
-          {p.role && <div className="truncate text-sm text-[#9db2dd]">{p.role}</div>}
-        </div>
-        {card.relation === "self" && <span className="ml-auto shrink-0 text-[10px] tracking-wider text-[var(--a2)]">● ВАША КАРТА</span>}
+    <section className="panel wide" aria-label={`Профиль: ${p.name}`}>
+      {card.relation === "self" && <div className="mb-2 text-right text-[10px] tracking-wider text-[var(--a2)]">● ВАША КАРТА</div>}
+      <div className="flex flex-col items-center text-center">
+        <Avatar name={p.name} url={p.avatar_url} size={104} ring="var(--a)" />
+        <h1 className="mt-3 max-w-full break-words font-display text-2xl font-semibold leading-tight">{p.name}</h1>
+        {roleLine && <div className="mt-0.5 text-sm text-[#9db2dd]">{roleLine}</div>}
+        <span className="mt-2 rounded-full bg-[var(--a)]/20 px-3 py-1 text-xs font-semibold text-[var(--a2)]">{goalShort(p)}</span>
+        {p.bio && <p className="mt-3 max-w-[46ch] whitespace-pre-line text-sm leading-relaxed text-[#cfd9f1]">{p.bio}</p>}
+        {meta.length > 0 && <div className="mt-2 text-xs text-[#8fa2cc]">{meta.join(" · ")}</div>}
       </div>
       {(p.offer || p.seek) && (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {p.offer && <div><div className="mb-0.5 text-[10px] font-semibold tracking-widest text-[#7d8bab]">ПРЕДЛАГАЕТ</div><p className="text-sm leading-snug">{p.offer}</p></div>}
-          {p.seek && <div><div className="mb-0.5 text-[10px] font-semibold tracking-widest text-[#7d8bab]">ИЩЕТ</div><p className="text-sm leading-snug">{p.seek}</p></div>}
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          {p.offer && (
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
+              <div className="mb-1 text-[10px] font-semibold tracking-widest text-[var(--a2)]">ПРЕДЛАГАЕТ</div>
+              <p className="text-sm leading-snug text-[#e4ebfb]">{p.offer}</p>
+            </div>
+          )}
+          {p.seek && (
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
+              <div className="mb-1 text-[10px] font-semibold tracking-widest text-[var(--a2)]">ИЩЕТ</div>
+              <p className="text-sm leading-snug text-[#e4ebfb]">{p.seek}</p>
+            </div>
+          )}
         </div>
       )}
-      <div className="mt-4 flex flex-wrap gap-1.5">
-        {p.interests.slice(0, 8).map((t) => <span key={t} className={chip}>#{t}</span>)}
-        <span className={chip}>{goalShort(p)}</span>
-        {answerChips(p, card.event.config.fields).map((x) => (
-          <span key={x.key} className={chip} title={x.label}>{x.label}: {x.value}</span>
-        ))}
-      </div>
+      {(p.skills?.length ?? 0) > 0 && (
+        <div className="mt-4">
+          <div className="mb-1.5 text-[10px] font-semibold tracking-widest text-[#7d8bab]">НАВЫКИ</div>
+          <div className="flex flex-wrap gap-1.5">{p.skills!.map((t) => <span key={t} className={skillChip}>{t}</span>)}</div>
+        </div>
+      )}
+      {(p.interests.length > 0 || answers.length > 0) && (
+        <div className="mt-4">
+          <div className="mb-1.5 text-[10px] font-semibold tracking-widest text-[#7d8bab]">ИНТЕРЕСЫ</div>
+          <div className="flex flex-wrap gap-1.5">
+            {p.interests.slice(0, 10).map((t) => <span key={t} className={chip}>#{t}</span>)}
+            {answers.map((x) => (
+              <span key={x.key} className={chip} title={x.label}>{x.label}: {x.value}</span>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -350,7 +380,7 @@ function SelfBlocks({ card }: { card: CardOut }) {
             {card.matches.map((m) => (
               <li key={m.participant.id}>
                 <div className="who">
-                  <i aria-hidden="true">{initial(m.participant.name)}</i>
+                  <i aria-hidden="true"><AvatarFace name={m.participant.name} url={m.participant.avatar_url} /></i>
                   <div style={{ minWidth: 0 }}>
                     <b>{m.participant.name}</b>
                     {m.participant.role && <span>{m.participant.role}</span>}

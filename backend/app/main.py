@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
 from .db import init_db
 from .matching.embedder import get_embedder
-from .routes import cards, events, me, telegram
+from .routes import avatars, cards, events, map as map_routes, me, telegram
 
 
 @asynccontextmanager
@@ -25,8 +25,10 @@ app.add_middleware(
 )
 app.include_router(events.router)
 app.include_router(me.router)
+app.include_router(avatars.router)
 app.include_router(cards.router)
 app.include_router(telegram.router)
+app.include_router(map_routes.router)
 
 
 @app.get("/health")

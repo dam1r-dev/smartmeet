@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { getMyProfile, updateMe, type JoinRequest, type MeResponse } from "@/lib/api";
+import { deleteAvatar, getMyProfile, putAvatar, updateMe, type JoinRequest, type MeResponse } from "@/lib/api";
 import { useSession } from "@/lib/useSession";
 import { ErrorBox, Logo, Spinner } from "@/components/ui";
 import { ProfileForm } from "@/components/ProfileForm";
@@ -22,10 +22,12 @@ export default function ProfileEditPage() {
       .catch((e) => setError(handleError(e)));
   }, [slug, token, handleError]);
 
-  async function save(body: JoinRequest) {
+  async function save(body: JoinRequest, avatar?: string | null) {
     if (!token) return;
     try {
       await updateMe(token, body);
+      if (typeof avatar === "string") await putAvatar(token, avatar);
+      else if (avatar === null) await deleteAvatar(token);
     } catch (e) {
       const msg = handleError(e); // 401 → очистит токен и уведёт на регистрацию
       throw e instanceof Error && msg ? e : new Error(msg || "Сессия устарела");

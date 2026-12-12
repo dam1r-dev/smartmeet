@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId, useRef } from "react";
 import type { Breakdown, FormField, Modules, PublicProfile, Recommendation, Theme } from "@/lib/api";
 import { goalShort } from "@/lib/config";
+import { AvatarFace } from "@/components/Avatar";
 import "./feed-themes.css";
 
 export interface EventBrand {
@@ -22,8 +23,17 @@ const BAR_LABELS: [keyof Breakdown, string][] = [
 
 const QR_PATTERN = "1111111100000110111011010101101110110000011111111";
 
-const initial = (name: string) => (name.trim()[0] || "?").toUpperCase();
 const pct = (x: number) => Math.round(Math.max(0, Math.min(1, x)) * 100);
+/** Процент совпадения: с сервера (честный, из факторов), иначе из score. */
+const percentOf = (rec: Recommendation) => rec.percent ?? pct(rec.score);
+
+interface BarRow { key: string; label: string; value: number; detail?: string | null }
+/** Строки разбора: факторы сервера (только присутствующие) или старая тройка из breakdown. */
+function barsOf(rec: Recommendation): BarRow[] {
+  if (rec.factors?.length) return rec.factors.map((f) => ({ key: f.key, label: f.label, value: f.score, detail: f.detail }));
+  const b = breakdownOf(rec);
+  return BAR_LABELS.map(([k, label]) => ({ key: k, label, value: b[k] }));
+}
 
 function breakdownOf(rec: Recommendation): Breakdown {
   return rec.breakdown ?? { mutual: rec.score, interest: rec.score, goal: rec.score };
@@ -100,19 +110,18 @@ function Actions({ onLike, onSkip, busy, preview, kind }: Pick<CardProps, "onLik
 
 function GlassCard({ rec, viewer, fields, ...a }: CardProps) {
   const p = rec.participant;
-  const b = breakdownOf(rec);
   const C = 170;
   const gid = `sm-ring-${useId().replace(/:/g, "")}`;
   return (
     <div className="sm-swap">
       <article className="card glass">
         <div className="head">
-          <div className="ava">{initial(p.name)}</div>
+          <div className="ava"><AvatarFace name={p.name} url={p.avatar_url} /></div>
           <div className="who">
             <div className="name">{p.name}</div>
             <div className="role">{p.role}</div>
           </div>
-          <div className="score-ring" role="img" aria-label={`Совпадение ${pct(rec.score)}%`}>
+          <div className="score-ring" role="img" aria-label={`Совпадение ${percentOf(rec)}%`}>
             <svg width="64" height="64" aria-hidden="true" overflow="visible">
               <circle cx="32" cy="32" r="27" stroke="rgba(255,255,255,.1)" strokeWidth="6" fill="none" />
               <circle
@@ -135,15 +144,16 @@ function GlassCard({ rec, viewer, fields, ...a }: CardProps) {
                 </linearGradient>
               </defs>
             </svg>
-            <b>{pct(rec.score)}%</b>
+            <b>{percentOf(rec)}%</b>
           </div>
         </div>
         <div className="bars">
-          {BAR_LABELS.map(([k, label]) => (
-            <div className="bar" key={k}>
-              {label}
-              <i style={{ "--w": `${pct(b[k])}%` } as React.CSSProperties} />
-              {pct(b[k])}
+          {barsOf(rec).map((r) => (
+            <div className="bar" key={r.key}>
+              <span className="fl" title={r.label}>{r.label}</span>
+              <i style={{ "--w": `${pct(r.value)}%` } as React.CSSProperties} />
+              {pct(r.value)}
+              {r.detail && <small className="fd">{r.detail}</small>}
             </div>
           ))}
         </div>
@@ -175,24 +185,24 @@ function GlassCard({ rec, viewer, fields, ...a }: CardProps) {
 
 function MinimalCard({ rec, viewer, fields, ...a }: CardProps) {
   const p = rec.participant;
-  const b = breakdownOf(rec);
   return (
     <div className="sm-swap">
       <article className="card">
         <div className="hero">
-          <div className="ava">{initial(p.name)}</div>
-          <div className="score"><em>{pct(rec.score)}%</em> совпадение</div>
+          <div className="ava"><AvatarFace name={p.name} url={p.avatar_url} /></div>
+          <div className="score"><em>{percentOf(rec)}%</em> совпадение</div>
         </div>
         <div className="body">
           <div className="name">{p.name}</div>
           <div className="role">{[p.role, goalShort(p)].filter(Boolean).join(" · ")}</div>
           <p className="why">{rec.reason}</p>
           <div className="mini">
-            {BAR_LABELS.map(([k, label]) => (
-              <div key={k}>
-                {label}
-                <i style={{ "--w": `${pct(b[k])}%` } as React.CSSProperties} />
-                {pct(b[k])}
+            {barsOf(rec).map((r) => (
+              <div key={r.key}>
+                <span className="fl" title={r.label}>{r.label}</span>
+                <i style={{ "--w": `${pct(r.value)}%` } as React.CSSProperties} />
+                {pct(r.value)}
+                {r.detail && <small className="fd">{r.detail}</small>}
               </div>
             ))}
           </div>
@@ -213,7 +223,6 @@ function MinimalCard({ rec, viewer, fields, ...a }: CardProps) {
 
 function BadgeCard({ rec, viewer, fields, slug, position, ...a }: CardProps) {
   const p = rec.participant;
-  const b = breakdownOf(rec);
   void viewer;
   const num = String(position?.i ?? 1).padStart(3, "0");
   return (
@@ -226,10 +235,10 @@ function BadgeCard({ rec, viewer, fields, slug, position, ...a }: CardProps) {
             <div className="bhead">
               <div>
                 <div className="mono">PARTICIPANT #{num}</div>
-                <div className="ava">{initial(p.name)}</div>
+                <div className="ava"><AvatarFace name={p.name} url={p.avatar_url} /></div>
               </div>
               <div className="score">
-                {pct(rec.score)}
+                {percentOf(rec)}
                 <small>MATCH SCORE</small>
               </div>
             </div>
@@ -240,11 +249,12 @@ function BadgeCard({ rec, viewer, fields, slug, position, ...a }: CardProps) {
               <div><div className="k">SEEKS</div>{p.seek}</div>
             </div>
             <div className="bd">
-              {BAR_LABELS.map(([k, label]) => (
-                <div key={k}>
-                  {label.split(" ")[1]?.toUpperCase() ?? label}
-                  <i style={{ "--w": `${pct(b[k])}%` } as React.CSSProperties} />
-                  {pct(b[k])}
+              {barsOf(rec).map((r) => (
+                <div key={r.key}>
+                  <span className="fl" title={r.label}>{r.label.toUpperCase()}</span>
+                  <i style={{ "--w": `${pct(r.value)}%` } as React.CSSProperties} />
+                  {pct(r.value)}
+                  {r.detail && <small className="fd">{r.detail}</small>}
                 </div>
               ))}
             </div>

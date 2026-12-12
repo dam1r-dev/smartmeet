@@ -11,6 +11,7 @@ import { Logo } from "@/components/ui";
 import { AboutSection, AppearanceSection, CardDesignSection, CardsSection, FieldsSection, GallerySection, GoalsSection, Icons, ModulesSection, ScenarioSection, WinnersSection, inputCls } from "@/components/admin/Sections";
 import { PreviewPanel } from "@/components/admin/Preview";
 import { HubBuilderSection, HubPagePreview, HubStyleSection } from "@/components/admin/HubBuilder";
+import { MapEditor } from "@/components/admin/MapEditor";
 
 type Phase = "checking" | "need-token" | "loading" | "ready" | "error";
 
@@ -258,6 +259,7 @@ export default function AdminPage() {
           <HubBuilderSection slug={slug} cfg={draft} patch={patch} onAuthError={onAuthError} />
           <HubStyleSection cfg={draft} patch={patch} />
           <GallerySection slug={slug} onAuthError={onAuthError} />
+          <MapEditor slug={slug} onAuthError={onAuthError} />
           <WinnersSection cfg={draft} patch={patch} />
           <AppearanceSection cfg={draft} patch={patch} />
           <CardDesignSection cfg={draft} patch={patch} eventName={name} />

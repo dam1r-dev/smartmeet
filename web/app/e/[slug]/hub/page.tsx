@@ -3,12 +3,13 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ApiError, getHub, getToken, photoSrc, type EventConfig, type HubBlock, type HubData, type HubParticipant, type Material, type Photo, type ProgramItem, type Winner } from "@/lib/api";
+import { ApiError, getHub, getMap, getToken, photoSrc, type EventConfig, type HubBlock, type HubData, type HubParticipant, type Material, type Photo, type ProgramItem, type Winner } from "@/lib/api";
 import { ErrorBox, Logo, Spinner } from "@/components/ui";
 import { ThemeScope } from "@/components/ThemeScope";
 import { MATERIAL_LABEL, MaterialIcon, safeUrl } from "@/components/MaterialIcon";
 import { ButtonBlock, CountdownBlock, FaqBlock, ImageBlock, PartnersBlock, Section, TextBlock, VideoBlock, type BlockCtx } from "@/components/hub/CustomBlocks";
 import { defaultBlocks } from "@/lib/hub";
+import { ACTIVITY_RULES } from "@/components/ActivityCard";
 
 const FIRST_PEOPLE = 30;
 
@@ -275,6 +276,7 @@ export default function HubPage() {
   const [state, setState] = useState<"loading" | "ok" | "notfound" | "error">("loading");
   const [errMsg, setErrMsg] = useState("");
   const [joined, setJoined] = useState(false);
+  const [mapOn, setMapOn] = useState(false);
 
   function load() {
     setState("loading");
@@ -296,6 +298,8 @@ export default function HubPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setJoined(!!getToken(slug));
     load();
+    // кнопка карты — только если карта включена и настроена (есть план или зоны)
+    getMap(slug).then((m) => setMapOn(m.enabled && (m.zones.length > 0 || !!m.plan_url))).catch(() => setMapOn(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
@@ -358,8 +362,15 @@ export default function HubPage() {
             ) : (
               <Link href={`/e/${slug}`} className="btn-accent block w-full rounded-xl py-3.5 text-center text-base">Найти знакомства на событии</Link>
             )}
+            {!finished && <p className="px-2 text-center text-[11px] leading-snug text-ink3">{ACTIVITY_RULES}</p>}
           </div>
         );
+      case "map":
+        return mapOn ? (
+          <Link href={`/e/${slug}/map`} className="btn-ghost flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-center text-base">
+            <span aria-hidden="true">🗺</span> {b.title || "Карта мероприятия"}
+          </Link>
+        ) : null;
       case "gallery":
         return hub!.photos.length > 0 ? <Gallery photos={hub!.photos} title={t(b)} /> : null;
       case "media_button":

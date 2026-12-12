@@ -8,8 +8,8 @@ from ..deps import current_participant
 from ..ratelimit import rate_limit
 from ..models import Event, Like, Participant
 from ..schemas import LikeIn, LikeOut, MatchOut, MeOut, ParticipantCreate, Recommendation
-from ..service import (compute_vectors, contacts_of, event_config, event_out, mutual_matches, public,
-                       recommendations_for)
+from ..service import (compute_vectors, contacts_of, event_config, event_out, mutual_matches, profile_extras, public,
+                       recommendations_for, select_fields_of)
 from .events import _validate_answers
 
 router = APIRouter()
@@ -27,12 +27,14 @@ def update_me(body: ParticipantCreate, p: Participant = Depends(current_particip
     """Участник правит свою анкету; лайки и мэтчи сохраняются, векторы пересчитываются."""
     ev = db.get(Event, p.event_id)
     _validate_answers(event_config(ev), body)
-    p.offer_vec, p.seek_vec, p.interest_vec = compute_vectors(body.offer, body.seek, body.interests, body.role)
+    p.offer_vec, p.seek_vec, p.interest_vec = compute_vectors(body.offer, body.seek, body.interests, body.role, body.skills)
     p.name, p.role = body.name.strip(), body.role.strip()
     p.offer, p.seek = body.offer.strip(), body.seek.strip()
     p.interests, p.goal, p.goal_text = body.interests, body.goal, body.goal_text
     p.contacts = {k: v for k, v in body.contacts.model_dump().items() if v}
     p.answers = body.answers
+    for k, v in profile_extras(body).items():
+        setattr(p, k, v)
     db.commit()
     return MeOut(participant=public(p), contacts=contacts_of(p), event=event_out(db, ev), card_code=p.card_code,
                  telegram_link=tg.deep_link(p), telegram_connected=p.tg_chat_id is not None)
@@ -50,7 +52,8 @@ def recommendations(
     matched = {o.id for o, _ in mutual_matches(db, p)}
     exclude = {idx[t] for t in (seen | matched) if t in idx}
     cfg = event_config(db.get(Event, p.event_id))
-    return recommendations_for(people, idx[p.id], exclude, limit, cfg.weights.as_tuple(), cfg.scenario)
+    return recommendations_for(people, idx[p.id], exclude, limit, cfg.weights.as_tuple(), cfg.scenario,
+                               select_fields_of(cfg))
 
 
 @router.post("/likes", response_model=LikeOut, response_model_exclude_none=True,

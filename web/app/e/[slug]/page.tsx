@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { addToCollection } from "@/lib/collection";
-import { ApiError, clearToken, getEvent, getMyProfile, getToken, joinEvent, setToken, type EventInfo, type JoinRequest } from "@/lib/api";
+import { ApiError, clearToken, getEvent, getMyProfile, getToken, joinEvent, putAvatar, setToken, type EventInfo, type JoinRequest } from "@/lib/api";
 import { ErrorBox, Logo, Spinner } from "@/components/ui";
 import { ProfileForm } from "@/components/ProfileForm";
 import { ThemeScope } from "@/components/ThemeScope";
@@ -61,9 +61,10 @@ export default function EventPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
-  async function join(body: JoinRequest) {
+  async function join(body: JoinRequest, avatar?: string | null) {
     const res = await joinEvent(slug, body);
     setToken(slug, res.token);
+    if (avatar) await putAvatar(res.token, avatar).catch(() => {}); // фото необязательно: сбой не ломает регистрацию
     if (res.card_code) addToCollection({ code: res.card_code, slug, eventName: event?.name ?? slug });
     const card = cardParam();
     router.push(card ? `/c/${card}` : `/e/${slug}/feed`);

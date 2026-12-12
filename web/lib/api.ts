@@ -96,7 +96,7 @@ export interface Winner {
 
 // ---- конструктор публичной страницы события ----
 interface HubBlockBase { id: string; hidden?: boolean; title?: string | null }
-export type HubBuiltinType = "hero" | "gallery" | "media_button" | "program" | "winners" | "materials" | "participants" | "cta";
+export type HubBuiltinType = "hero" | "gallery" | "media_button" | "program" | "winners" | "materials" | "participants" | "cta" | "map";
 export interface FaqItem { q: string; a: string }
 export interface PartnerItem { name: string; logo_url?: string | null; photo_id?: string | null; url?: string | null }
 export type HubBlock =
@@ -194,7 +194,23 @@ export interface PublicProfile {
   goal: Goal;
   goal_text?: string | null;
   answers?: Record<string, string>;
+  // необязательные поля анкеты (старые участники приходят без них)
+  level?: Level | null;
+  skills?: string[];
+  languages?: string[];
+  work_format?: WorkFormat | null;
+  bio?: string | null;
+  /** Относительный URL аватарки (/participants/{id}/avatar?v=N) или data: в демо; для отображения — avatarSrc() */
+  avatar_url?: string | null;
 }
+
+export type Level = "student" | "junior" | "middle" | "senior" | "lead" | "founder";
+export type WorkFormat = "offline" | "online" | "hybrid";
+export const LEVEL_LABELS: Record<Level, string> = {
+  student: "Студент", junior: "Junior", middle: "Middle", senior: "Senior", lead: "Lead", founder: "Основатель",
+};
+export const FORMAT_LABELS: Record<WorkFormat, string> = { offline: "Офлайн", online: "Онлайн", hybrid: "Гибрид" };
+export const LANG_LABELS: Record<string, string> = { kk: "Қазақша", ru: "Русский", en: "English" };
 
 export interface Contacts {
   telegram?: string | null;
@@ -212,6 +228,11 @@ export interface JoinRequest {
   goal: Goal;
   goal_text?: string | null;
   answers?: Record<string, string>;
+  level?: Level | null;
+  skills?: string[];
+  languages?: string[];
+  work_format?: WorkFormat | null;
+  bio?: string | null;
   contacts: Contacts;
 }
 
@@ -283,9 +304,20 @@ export interface CardRow {
   card_code: string;
 }
 
+/** Фактор честного процента совпадения (присутствуют только факторы, по которым есть данные у обоих). */
+export interface Factor {
+  key: "mutual" | "interest" | "goal" | "skills" | "level" | "format" | "answers" | string;
+  label: string;
+  score: number; // 0..1
+  weight: number; // 0..1, сумма по присутствующим = 1
+  detail?: string | null;
+}
+
 export interface Recommendation {
   participant: PublicProfile;
   score: number;
+  percent?: number;
+  factors?: Factor[];
   breakdown?: Breakdown;
   reason: string;
   icebreaker: string;
@@ -560,7 +592,7 @@ export async function joinEvent(slug: string, body: JoinRequest): Promise<JoinRe
   if (DEMO) {
     await delay();
     demo.slug = slug;
-    const participant: PublicProfile = { id: "me", name: body.name, role: body.role, offer: body.offer, seek: body.seek, interests: body.interests, goal: body.goal, goal_text: body.goal === "other" ? (body.goal_text ?? "").trim() || null : null, answers: body.answers ?? {} };
+    const participant: PublicProfile = { id: "me", name: body.name, role: body.role, offer: body.offer, seek: body.seek, interests: body.interests, goal: body.goal, goal_text: body.goal === "other" ? (body.goal_text ?? "").trim() || null : null, answers: body.answers ?? {}, level: body.level ?? null, skills: body.skills ?? [], languages: body.languages ?? [], work_format: body.work_format ?? null, bio: body.bio ?? null, avatar_url: demoMe()?.participant.avatar_url ?? null };
     try { localStorage.setItem("smartmeet:demo:me", JSON.stringify({ participant, contacts: body.contacts })); } catch {}
     setCardCode(slug, DEMO_SELF_CODE);
     return { participant, contacts: body.contacts, token: "demo-token", card_code: DEMO_SELF_CODE };
@@ -771,11 +803,31 @@ export async function updateMe(token: string, body: JoinRequest): Promise<MeResp
   if (DEMO) {
     await delay();
     const old = demoMe();
-    const participant: PublicProfile = { id: old?.participant.id ?? "me", name: body.name, role: body.role, offer: body.offer, seek: body.seek, interests: body.interests, goal: body.goal, goal_text: body.goal === "other" ? (body.goal_text ?? "").trim() || null : null, answers: body.answers ?? {} };
+    const participant: PublicProfile = { id: old?.participant.id ?? "me", name: body.name, role: body.role, offer: body.offer, seek: body.seek, interests: body.interests, goal: body.goal, goal_text: body.goal === "other" ? (body.goal_text ?? "").trim() || null : null, answers: body.answers ?? {}, level: body.level ?? null, skills: body.skills ?? [], languages: body.languages ?? [], work_format: body.work_format ?? null, bio: body.bio ?? null, avatar_url: demoMe()?.participant.avatar_url ?? null };
     try { localStorage.setItem("smartmeet:demo:me", JSON.stringify({ participant, contacts: body.contacts })); } catch {}
     return { participant, contacts: body.contacts, event: demoEvent(demo.slug), card_code: DEMO_SELF_CODE };
   }
   return request<MeResponse>("/me", { method: "PUT", body, token });
+}
+
+/** Загрузить аватарку (data URL jpeg/png/webp ≤ 600 КБ). Возвращает относительный URL с версией. */
+export async function putAvatar(token: string, dataUrl: string): Promise<string | null> {
+  if (DEMO) {
+    const me = demoMe();
+    if (me) try { localStorage.setItem("smartmeet:demo:me", JSON.stringify({ ...me, participant: { ...me.participant, avatar_url: dataUrl } })); } catch {}
+    return dataUrl;
+  }
+  const r = await request<{ avatar_url: string | null }>("/me/avatar", { method: "PUT", body: { data_url: dataUrl }, token });
+  return r.avatar_url;
+}
+
+export async function deleteAvatar(token: string): Promise<void> {
+  if (DEMO) {
+    const me = demoMe();
+    if (me) try { localStorage.setItem("smartmeet:demo:me", JSON.stringify({ ...me, participant: { ...me.participant, avatar_url: null } })); } catch {}
+    return;
+  }
+  await request<{ avatar_url: string | null }>("/me/avatar", { method: "DELETE", token });
 }
 
 /** Код карты текущего участника: из localStorage или через /me. */
@@ -930,4 +982,114 @@ export async function getHub(slug: string): Promise<HubData> {
   }
   const h = await request<HubData>(`/events/${encodeURIComponent(slug)}/hub`);
   return { ...h, materials: h.materials ?? [], photos: h.photos ?? [], event: { ...h.event, config: withDefaults(h.event.config) } };
+}
+
+// ---- карта мероприятия и активность ----
+export interface MapZone { id: string; name: string; emoji?: string | null; x: number; y: number; color?: string | null }
+export interface MapNode { id: string; name: string; role: string; avatar_url: string | null; zone_id: string | null; card_code: string }
+export interface MapEdge { a: string; b: string }
+export interface MapData {
+  enabled: boolean;
+  plan_url: string | null;
+  zones: MapZone[];
+  show_matches: boolean;
+  nodes: MapNode[];
+  edges: MapEdge[];
+  counts: Record<string, number>;
+  total: number;
+  updated_at: string;
+}
+export interface MapState { zone_id: string | null; visible: boolean }
+export interface ActivityRow { label: string; value: string; points: number; max_points: number }
+export interface Activity { score: number; rank: number; total: number; breakdown: ActivityRow[] }
+export interface TopRow { name: string; score: number }
+
+const DEMO_ZONES: MapZone[] = [
+  { id: "main", name: "Главный зал", emoji: "🎤", x: 28, y: 34, color: "#2f8cff" },
+  { id: "expo", name: "Экспо", emoji: "🧪", x: 72, y: 30, color: "#ff5ccf" },
+  { id: "lounge", name: "Лаунж", emoji: "☕", x: 50, y: 74, color: "#1fd1a5" },
+];
+function demoMapKey(slug: string) { return `smartmeet:demo:map:${slug}`; }
+function demoMapState(slug: string): MapState {
+  try { const raw = localStorage.getItem(demoMapKey(slug)); if (raw) return JSON.parse(raw) as MapState; } catch {}
+  return { zone_id: null, visible: true };
+}
+function demoMapSave(slug: string, st: MapState) { try { localStorage.setItem(demoMapKey(slug), JSON.stringify(st)); } catch {} }
+
+/** Публичная карта события (без контактов); автообновляется опросом. */
+export async function getMap(slug: string): Promise<MapData> {
+  if (DEMO) {
+    const st = demoMapState(slug);
+    const all = [demoViewer, ...demoProfiles];
+    const zoneOf = (i: number) => (i === 0 ? st.zone_id : i % 4 === 3 ? null : DEMO_ZONES[i % 3].id);
+    const nodes: MapNode[] = all.map((p, i) => ({ id: p.id, name: p.name, role: p.role, avatar_url: null, zone_id: zoneOf(i), card_code: i === 0 ? DEMO_SELF_CODE : `DEMO${2024 + i}` }))
+      .filter((n, i) => i !== 0 || st.visible);
+    const counts: Record<string, number> = Object.fromEntries(DEMO_ZONES.map((z) => [z.id, 0]));
+    nodes.forEach((n) => { if (n.zone_id) counts[n.zone_id]++; });
+    return { enabled: true, plan_url: null, zones: DEMO_ZONES, show_matches: true, nodes, edges: [{ a: "d1", b: "d2" }, { a: "d3", b: "d8" }, { a: "d4", b: "d6" }, { a: "d0", b: "d1" }].filter((e) => nodes.some((n) => n.id === e.a) && nodes.some((n) => n.id === e.b)), counts, total: nodes.length, updated_at: new Date().toISOString() };
+  }
+  return request<MapData>(`/events/${encodeURIComponent(slug)}/map`);
+}
+
+/** Адрес плана: относительный путь с базой API. */
+export function mapPlanSrc(url: string): string {
+  return /^(data:|https?:)/.test(url) ? url : `${API_URL}${url}`;
+}
+
+/** Адрес аватарки узла карты: относительный путь с базой API. */
+export function avatarSrc(url: string): string {
+  return /^(data:|https?:)/.test(url) ? url : `${API_URL}${url}`;
+}
+
+export async function putMap(slug: string, body: { zones?: MapZone[]; show_matches?: boolean; enabled?: boolean }): Promise<MapData> {
+  const adminToken = getAdminToken(slug);
+  if (DEMO) { await delay(150); demoCheckAdmin(slug, adminToken); return getMap(slug); }
+  return request<MapData>(`/events/${encodeURIComponent(slug)}/map`, { method: "PUT", body, adminToken });
+}
+
+export async function putMapPlan(slug: string, data_url: string): Promise<MapData> {
+  const adminToken = getAdminToken(slug);
+  if (DEMO) { await delay(150); demoCheckAdmin(slug, adminToken); throw new ApiError(501, "В демо-режиме план не загружается"); }
+  return request<MapData>(`/events/${encodeURIComponent(slug)}/map/plan`, { method: "PUT", body: { data_url }, adminToken });
+}
+
+export async function deleteMapPlan(slug: string): Promise<void> {
+  const adminToken = getAdminToken(slug);
+  if (DEMO) { await delay(100); demoCheckAdmin(slug, adminToken); return; }
+  await request<void>(`/events/${encodeURIComponent(slug)}/map/plan`, { method: "DELETE", adminToken });
+}
+
+export async function getMapState(token: string, slug?: string): Promise<MapState> {
+  if (DEMO) return demoMapState(slug ?? "");
+  return request<MapState>("/me/map-state", { token });
+}
+
+/** Отметка «Я здесь»; zoneId = null — «Ушёл». */
+export async function checkin(token: string, zoneId: string | null, slug?: string): Promise<MapState> {
+  if (DEMO) { const st = { ...demoMapState(slug ?? ""), zone_id: zoneId }; demoMapSave(slug ?? "", st); return st; }
+  return request<MapState>("/me/checkin", { method: "POST", body: { zone_id: zoneId }, token });
+}
+
+export async function setMapVisibility(token: string, visible: boolean, slug?: string): Promise<MapState> {
+  if (DEMO) { const st = { ...demoMapState(slug ?? ""), visible }; demoMapSave(slug ?? "", st); return st; }
+  return request<MapState>("/me/map-visibility", { method: "POST", body: { visible }, token });
+}
+
+export async function getActivity(token: string): Promise<Activity> {
+  if (DEMO) {
+    return { score: 62, rank: 3, total: 9, breakdown: [
+      { label: "Заполненность анкеты", value: "5 из 8", points: 19, max_points: 30 },
+      { label: "Лайки", value: "6", points: 12, max_points: 20 },
+      { label: "Взаимные мэтчи", value: "2", points: 16, max_points: 25 },
+      { label: "Отметки «Я здесь»", value: "1", points: 5, max_points: 15 },
+      { label: "Telegram подключён", value: "нет", points: 0, max_points: 10 },
+    ] };
+  }
+  return request<Activity>("/me/activity", { token });
+}
+
+export async function getActivityTop(slug: string): Promise<TopRow[]> {
+  const adminToken = getAdminToken(slug);
+  if (DEMO) { await delay(100); demoCheckAdmin(slug, adminToken); return [{ name: "Алия", score: 88 }, { name: "Арман", score: 74 }, { name: "Ева", score: 61 }]; }
+  return request<TopRow[]>(`/events/${encodeURIComponent(slug)}/activity/top`, { adminToken });
 }

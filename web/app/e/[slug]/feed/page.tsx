@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { getEvent, getMe, getMyCardCode, getRecommendations, sendLike, type EventInfo, type MeResponse, type Match, type Recommendation } from "@/lib/api";
+import { getEvent, getMap, getMe, getMyCardCode, getRecommendations, sendLike, type EventInfo, type MeResponse, type Match, type Recommendation } from "@/lib/api";
 import { useSession } from "@/lib/useSession";
 import { ErrorBox, Spinner } from "@/components/ui";
 import { FeedCard, FeedScreen } from "@/components/FeedCard";
 import { MatchOverlay } from "@/components/MatchOverlay";
 import { TelegramConnect } from "@/components/TelegramConnect";
+import { ActivityCard } from "@/components/ActivityCard";
 import { ThemeScope } from "@/components/ThemeScope";
 import { DEFAULT_CONFIG } from "@/lib/config";
 
@@ -20,6 +21,9 @@ export default function FeedPage() {
   const [matched, setMatched] = useState<Match | null>(null);
   const [cardCode, setCardCode] = useState<string | null>(null);
   const [me, setMe] = useState<MeResponse | null>(null);
+  const [hasMap, setHasMap] = useState(false);
+  const [welcomeSeen, setWelcomeSeen] = useState(true); // true до чтения localStorage: без мигания
+  const [noteHidden, setNoteHidden] = useState(false);
 
   const load = useCallback(() => {
     if (!token) return;
@@ -49,7 +53,18 @@ export default function FeedPage() {
 
   useEffect(() => {
     getEvent(slug).then(setEvent).catch(() => {});
+    getMap(slug).then((m) => setHasMap(m.enabled && (m.zones.length > 0 || !!m.plan_url))).catch(() => {});
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setWelcomeSeen(localStorage.getItem(`smartmeet:feedwelcome:${slug}`) === "1");
+    } catch {}
   }, [slug]);
+
+  function dismissNote() {
+    setNoteHidden(true);
+    setWelcomeSeen(true);
+    try { localStorage.setItem(`smartmeet:feedwelcome:${slug}`, "1"); } catch {}
+  }
 
   async function act(r: Recommendation, action: "like" | "skip") {
     if (!token || busy) return;
@@ -79,13 +94,21 @@ export default function FeedPage() {
         position={recs && top ? { i: total - recs.length + 1, total } : undefined}
       >
         <div style={{ position: "relative", zIndex: 2, paddingBottom: 8 }}>
-          <div className="flex flex-wrap justify-end gap-2 px-4 pb-2 pt-1">
+          <div className="flex gap-2 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none] [&>*]:shrink-0">
             <Link
               href={`/e/${slug}/profile`}
               className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-[13px] font-semibold text-white backdrop-blur transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               ✏️ Моя анкета
             </Link>
+            {hasMap && (
+              <Link
+                href={`/e/${slug}/map`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-[13px] font-semibold text-white backdrop-blur transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                🗺 Карта
+              </Link>
+            )}
             {cardCode && (
               <Link
                 href={`/c/${cardCode}`}
@@ -97,6 +120,14 @@ export default function FeedPage() {
             )}
           </div>
           <TelegramConnect me={me} variant="onTheme" />
+          {token && <ActivityCard token={token} name={me?.participant.name ?? ""} />}
+          {recs !== null && !noteHidden && (!welcomeSeen || total < 3) && (
+            <div role="note" className="mx-4 mb-3 flex items-start gap-3 rounded-2xl border border-white/20 bg-white/10 p-3.5 text-[13px] leading-relaxed text-white/90 backdrop-blur">
+              <span aria-hidden="true" className="text-lg">👋</span>
+              <p className="min-w-0 flex-1">Участники присоединяются постепенно — не все уже зарегистрировались. Загляните позже: новые люди появятся в ленте, а мы пришлём уведомление о мэтче в Telegram.</p>
+              <button type="button" onClick={dismissNote} aria-label="Скрыть подсказку" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/10 text-white/80 hover:bg-white/20">✕</button>
+            </div>
+          )}
           {error && (
             <div className="px-4">
               <ErrorBox message={error} onRetry={load} />

@@ -1,0 +1,189 @@
+/* Карта мероприятия: анимации и фон. Движение отключается при prefers-reduced-motion. */
+.sm-canvas {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--cyan) 28%, #1e3a8a);
+  background:
+    radial-gradient(60% 55% at 50% 45%, color-mix(in srgb, var(--cyan) 14%, transparent), transparent 70%),
+    linear-gradient(rgba(120, 160, 255, 0.07) 1px, transparent 1px) 0 0 / 36px 36px,
+    linear-gradient(90deg, rgba(120, 160, 255, 0.07) 1px, transparent 1px) 0 0 / 36px 36px,
+    #070d24;
+  box-shadow: 0 0 40px -12px color-mix(in srgb, var(--cyan) 45%, transparent), inset 0 0 60px rgba(0, 0, 0, 0.45);
+  touch-action: manipulation;
+}
+.sm-plan {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  opacity: 0.5;
+  filter: saturate(0.85) brightness(0.9);
+  pointer-events: none;
+  user-select: none;
+}
+.sm-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 100% at 50% 50%, transparent 55%, rgba(3, 6, 20, 0.7) 100%);
+}
+.sm-glow {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: sm-breathe 5s ease-in-out infinite;
+}
+.sm-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  pointer-events: none;
+  font-size: 14px;
+}
+.sm-zone-label {
+  z-index: 7;
+  position: absolute;
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  border-radius: 9999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #eaf2ff;
+  background: rgba(7, 13, 36, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid;
+  box-shadow: 0 0 14px -2px currentColor;
+}
+.sm-edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.sm-edge-base {
+  fill: none;
+  stroke-linecap: round;
+  transition: opacity 0.3s;
+}
+.sm-edge-flow {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 4 16;
+  animation: sm-flow 1.6s linear infinite;
+  transition: opacity 0.3s;
+}
+.sm-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  padding: 0;
+  cursor: pointer;
+  border: 2px solid var(--ring, #22e4ff);
+  background: #0b1a4d;
+  color: #05070f;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-family: var(--font-rubik), system-ui, sans-serif;
+  font-weight: 700;
+  box-shadow: 0 0 10px -1px var(--ring, #22e4ff), 0 2px 6px rgba(0, 0, 0, 0.5);
+  transition: left 0.8s cubic-bezier(0.22, 1, 0.36, 1), top 0.8s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s, transform 0.2s, box-shadow 0.2s;
+}
+.sm-node:hover,
+.sm-node[data-active="true"] {
+  transform: translate(-50%, -50%) scale(1.18);
+  z-index: 5;
+  box-shadow: 0 0 18px 1px var(--ring, #22e4ff), 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+.sm-node:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.sm-node[data-away="true"] {
+  opacity: 0.82;
+}
+.sm-node[data-dim="true"] {
+  opacity: 0.25;
+}
+.sm-node[data-self="true"] {
+  border-color: #fff;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 70%, transparent), 0 0 20px 2px var(--cyan);
+  z-index: 4;
+}
+.sm-node img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sm-name {
+  position: absolute;
+  transform: translate(-50%, 0);
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #eaf2ff;
+  text-shadow: 0 1px 3px #000, 0 0 6px #000;
+  z-index: 6;
+}
+.sm-pop {
+  position: absolute;
+  z-index: 20;
+  width: 210px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--cyan) 45%, #1e3a8a);
+  background: rgba(8, 14, 38, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55), 0 0 24px -6px var(--cyan);
+  animation: sm-pop-in 0.18s ease-out;
+}
+.sm-sheet {
+  animation: sm-sheet-in 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sm-live {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #34f5a0;
+  box-shadow: 0 0 8px #34f5a0;
+  animation: sm-blink 2s ease-in-out infinite;
+}
+@keyframes sm-flow {
+  to { stroke-dashoffset: -40; }
+}
+@keyframes sm-breathe {
+  0%, 100% { opacity: 0.55; transform: translate(-50%, -50%) scale(1); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+}
+@keyframes sm-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@keyframes sm-pop-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sm-sheet-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm-glow, .sm-live, .sm-edge-flow, .sm-pop, .sm-sheet { animation: none; }
+  .sm-node { transition: none; }
+}

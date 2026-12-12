@@ -356,14 +356,19 @@ class PartnersBlock(_BlockBase):
     items: list[PartnerItem] = Field(default_factory=list, max_length=24)
 
 
+class MapBlock(_BlockBase):
+    """Кнопка «Карта мероприятия» на странице события."""
+    type: Literal["map"]
+
+
 HubBlock = Annotated[
     Union[
-        HeroBlock, GalleryBlock, MediaButtonBlock, ProgramBlock, WinnersBlock, MaterialsBlock, ParticipantsBlock, CtaBlock,
+        MapBlock, HeroBlock, GalleryBlock, MediaButtonBlock, ProgramBlock, WinnersBlock, MaterialsBlock, ParticipantsBlock, CtaBlock,
         TextBlock, VideoBlock, ImageBlock, ButtonBlock, CountdownBlock, FaqBlock, PartnersBlock,
     ],
     Field(discriminator="type"),
 ]
-_SINGLETON_TYPES = {"hero", "gallery", "media_button", "program", "winners", "materials", "participants", "cta"}
+_SINGLETON_TYPES = {"hero", "gallery", "media_button", "program", "winners", "materials", "participants", "cta", "map"}
 
 
 def _opt_hex(v):
@@ -578,6 +583,10 @@ class Contacts(BaseModel):
         return any(v for v in self.model_dump().values())
 
 
+Level = Literal["student", "junior", "middle", "senior", "lead", "founder"]
+WorkFormat = Literal["offline", "online", "hybrid"]
+
+
 class ParticipantCreate(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     role: str = Field(default="", max_length=80)
@@ -588,6 +597,34 @@ class ParticipantCreate(BaseModel):
     goal_text: Optional[str] = Field(default=None, max_length=80)  # своя цель, обязательна при goal == "other"
     contacts: Contacts
     answers: dict[str, str] = Field(default_factory=dict)
+    # --- необязательные поля анкеты (повышают точность подбора) ---
+    level: Optional[Level] = None
+    skills: list[str] = Field(default_factory=list, max_length=12)
+    languages: list[str] = Field(default_factory=list, max_length=5)
+    work_format: Optional[WorkFormat] = None
+    bio: Optional[str] = Field(default=None, max_length=280)
+
+    @field_validator("skills", "languages")
+    @classmethod
+    def _tags(cls, v, info):
+        limit = 30 if info.field_name == "skills" else 20
+        out, seen = [], set()
+        for s in v:
+            s = (s or "").strip()
+            if len(s) > limit:
+                raise ValueError(f"{info.field_name}: item too long (max {limit})")
+            if info.field_name == "languages" and s.lower() in ("kk", "ru", "en"):
+                s = s.lower()
+            if s and s.lower() not in seen:
+                seen.add(s.lower())
+                out.append(s)
+        return out
+
+    @field_validator("bio")
+    @classmethod
+    def _bio(cls, v):
+        v = (v or "").strip()
+        return v or None
 
     @field_validator("interests")
     @classmethod
@@ -625,6 +662,12 @@ class PublicProfile(BaseModel):
     goal: str
     goal_text: Optional[str] = None
     answers: dict[str, str] = Field(default_factory=dict)
+    level: Optional[str] = None
+    skills: list[str] = Field(default_factory=list)
+    languages: list[str] = Field(default_factory=list)
+    work_format: Optional[str] = None
+    bio: Optional[str] = None
+    avatar_url: Optional[str] = None  # относительный URL: /participants/{id}/avatar?v=N
 
 
 class JoinOut(BaseModel):
@@ -649,9 +692,19 @@ class Breakdown(BaseModel):
     goal: float
 
 
+class Factor(BaseModel):
+    key: str  # mutual | interest | goal | skills | level | format | answers
+    label: str
+    score: float  # 0..1
+    weight: float  # 0..1, нормирован по присутствующим факторам (сумма = 1)
+    detail: Optional[str] = None
+
+
 class Recommendation(BaseModel):
     participant: PublicProfile
     score: float
+    percent: int = 0  # round(100 * score)
+    factors: list[Factor] = Field(default_factory=list)
     breakdown: Breakdown
     reason: str
     icebreaker: str
@@ -739,6 +792,14 @@ class PhotoIn(BaseModel):
             v = v.strip()
             return v or None
         return v
+
+
+class AvatarIn(BaseModel):
+    data_url: str = Field(max_length=900_000)  # ≤ 600 КБ после декодирования base64 (проверяется в роуте)
+
+
+class AvatarOut(BaseModel):
+    avatar_url: Optional[str] = None
 
 
 class PhotoPatch(BaseModel):
