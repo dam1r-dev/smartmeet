@@ -22,10 +22,15 @@ X-Participant-Token: <token>
 | `job` | ищу работу или стажировку |
 | `hire` | нанимаю |
 | `cofounder` | ищу кофаундера |
+| `investor_seek` | ищу инвестора |
+| `investor` | инвестирую в стартапы |
 | `mentor` | хочу быть ментором |
 | `mentee` | ищу ментора |
 | `partners` | ищу партнёров или клиентов |
 | `networking` | просто знакомлюсь |
+| `other` | другое: своя цель в `goal_text` |
+
+`goal_text` (строка до 80 символов, необязательное поле запроса): обязателен и непуст после `strip`, если `goal == "other"` (иначе `422`); при других целях игнорируется и сохраняется как `null`. Отдаётся в `PublicProfile.goal_text` (`/me`, `/recommendations`, `/matches`, карта) и обновляется через `PUT /me`. Скоринг: `investor_seek` ↔ `investor` = 1.0, `investor_seek` с `cofounder`/`partners` = 0.5, `investor` с `hire`/`partners` = 0.4, `other` ведёт себя как `networking`.
 
 ## Модели
 
@@ -39,7 +44,8 @@ X-Participant-Token: <token>
   "offer": "ML-модели и работа с данными",
   "seek": "Фронтенд-разработчика в команду",
   "interests": ["ML", "EdTech"],
-  "goal": "team"
+  "goal": "team",
+  "goal_text": null
 }
 ```
 
@@ -153,6 +159,23 @@ NFC-карта события открывает `/e/{slug}/hub`. Данные �
 - `event_date` — `YYYY-MM-DD` или `null` (проверяется как календарная дата). Хаб подсвечивает в программе «Сейчас»/«Далее», если сегодня этот день и у пунктов время `HH:MM`.
 - `media_url` (https, до 500) и `media_label` (до 60; по умолчанию на странице «Все фото и видео») — кнопка на ссылку Google Drive / Яндекс Диск и т. п. Пустая строка → `null`.
 - `winners` — до 3 записей `{place: 1|2|3 (уникально), team 1..80, project ≤140, members ≤200, prize ≤80}`, сохраняются отсортированными по месту. Пустой список — блок «Победители» не показывается.
+
+### Конструктор страницы: `hub_blocks` и `hub_style`
+
+Оба поля необязательны (`null` по умолчанию). Событие без них рендерится как раньше. Задаются через `PUT /events/{slug}` в `config`, возвращаются в `GET /events/{slug}/hub`. Ошибки валидации — `422`.
+
+**`hub_blocks`** — упорядоченный список блоков (до 30). `null` = раскладка по умолчанию (порядок зависит от `phase`); с массивом порядок ровно такой, как задан (пустой массив — пустая страница). Каждый блок: `id` (1..40 символов `[A-Za-z0-9_-]`, уникален), `type`, `hidden` (bool, по умолчанию `false`), `title` (≤80, переопределяет заголовок раздела). Неизвестный `type` сервер отклоняет, а клиент при чтении игнорирует.
+
+- Встроенные (без доп. полей, каждый не более одного раза): `hero`, `cta`, `gallery`, `media_button`, `program`, `winners`, `materials`, `participants`.
+- `text`: `body` 1..4000 (простой текст, абзацы через пустую строку, HTML не рендерится), `align` `left|center`.
+- `video`: `url` (https, ≤500; YouTube / Vimeo встраиваются, `.mp4`/`.webm` — `<video>`, иначе кнопка-ссылка), `caption` ≤140.
+- `image`: `photo_id` (uuid фото события) **или** `url` (https), `caption` ≤140.
+- `button`: `label` 1..40, `url` (https, ≤500), `style` `primary|ghost`.
+- `countdown`: `target` `YYYY-MM-DDTHH:MM` (локальное время зрителя), `label` ≤60 (по умолчанию «До начала»).
+- `faq`: `items` до 20 × `{q 1..140, a 1..1000}`.
+- `partners`: `items` до 24 × `{name 1..60, logo_url (https)|null, photo_id|null, url (https)|null}`.
+
+**`hub_style`**: `bg`, `bg2` (если задан — градиент `bg → bg2`), `accent2`, `text` — `#rrggbb` или `null`; `card` `glass|solid|outline` (по умолчанию `glass`); `radius` `sm|md|lg` (`lg`); `font` `default|rounded|serif` (`default`, только системные шрифты). Пустой объект допустим (все значения по умолчанию).
 
 ## Telegram-уведомления о мэтчах
 

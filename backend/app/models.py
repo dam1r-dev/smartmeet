@@ -37,6 +37,7 @@ class Participant(Base):
     seek: Mapped[str] = mapped_column(Text)
     interests: Mapped[list] = mapped_column(JSON, default=list)
     goal: Mapped[str] = mapped_column(String(20))
+    goal_text: Mapped[str | None] = mapped_column(String(80), nullable=True)
     contacts: Mapped[dict] = mapped_column(JSON, default=dict)
     answers: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     is_bot: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # демо-участник: отвечает взаимным лайком

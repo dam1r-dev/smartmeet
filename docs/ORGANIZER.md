@@ -79,7 +79,8 @@ hackathon → team, mentor, mentee, networking; jobfair → job, hire, networkin
 `ParticipantCreate` получает `answers: dict[str, str]` (по умолчанию `{}`):
 - ключи только из `config.fields[].id` (лишние → 422);
 - `required` поля обязательны и непустые;
-- `select` — значение из `options`; `text` — до 200 символов.
+- `select` — при `allow_other: true` (по умолчанию) любое непустое значение до 80 символов (`options` — подсказки), при `allow_other: false` строго значение из `options`; `text` — до 200 символов.
+- `FormField.allow_other: bool = true` — только для `type: "select"`.
 `goal` должен входить в `config.goals`, иначе 422.
 `PublicProfile` получает `answers: dict[str, str]`.
 

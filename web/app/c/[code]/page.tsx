@@ -7,7 +7,7 @@ import {
   ApiError, clearToken, getCard, getToken, sendLike,
   type CardOut, type FormField, type Match, type Material, type PublicProfile,
 } from "@/lib/api";
-import { GOAL_SHORT } from "@/lib/config";
+import { goalShort } from "@/lib/config";
 import { addToCollection } from "@/lib/collection";
 import { Card3D } from "@/components/card3d/Card3DLazy";
 import { copyText } from "@/lib/clipboard";
@@ -294,7 +294,7 @@ function ProfileSummary({ card }: { card: CardOut }) {
       )}
       <div className="mt-4 flex flex-wrap gap-1.5">
         {p.interests.slice(0, 8).map((t) => <span key={t} className={chip}>#{t}</span>)}
-        <span className={chip}>{GOAL_SHORT[p.goal] ?? p.goal}</span>
+        <span className={chip}>{goalShort(p)}</span>
         {answerChips(p, card.event.config.fields).map((x) => (
           <span key={x.key} className={chip} title={x.label}>{x.label}: {x.value}</span>
         ))}

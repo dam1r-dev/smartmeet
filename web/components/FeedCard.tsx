@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useRef } from "react";
 import type { Breakdown, FormField, Modules, PublicProfile, Recommendation, Theme } from "@/lib/api";
-import { GOAL_SHORT } from "@/lib/config";
+import { goalShort } from "@/lib/config";
 import "./feed-themes.css";
 
 export interface EventBrand {
@@ -185,7 +185,7 @@ function MinimalCard({ rec, viewer, fields, ...a }: CardProps) {
         </div>
         <div className="body">
           <div className="name">{p.name}</div>
-          <div className="role">{[p.role, GOAL_SHORT[p.goal]].filter(Boolean).join(" · ")}</div>
+          <div className="role">{[p.role, goalShort(p)].filter(Boolean).join(" · ")}</div>
           <p className="why">{rec.reason}</p>
           <div className="mini">
             {BAR_LABELS.map(([k, label]) => (
@@ -254,7 +254,7 @@ function BadgeCard({ rec, viewer, fields, slug, position, ...a }: CardProps) {
                 {p.interests.slice(0, 4).map((t) => (
                   <span key={t} className="sm-chip">#{t}</span>
                 ))}
-                <span className="sm-chip">GOAL:{p.goal.toUpperCase()}</span>
+                <span className="sm-chip">GOAL:{goalShort(p).toUpperCase()}</span>
                 {answerChips(p, fields).map((x) => (
                   <span key={x.key} className="sm-chip" title={x.label}>{x.label.toUpperCase()}:{x.value}</span>
                 ))}

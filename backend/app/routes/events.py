@@ -72,8 +72,12 @@ def _validate_answers(cfg: EventConfig, body: ParticipantCreate) -> None:
             if f.required:
                 raise HTTPException(422, f"answer '{f.id}' is required")
             continue
-        if f.type == "select" and v not in f.options:
-            raise HTTPException(422, f"answer '{f.id}' must be one of: {', '.join(f.options)}")
+        if f.type == "select":
+            if f.allow_other:
+                if len(v) > 80:
+                    raise HTTPException(422, f"answer '{f.id}' is too long (max 80)")
+            elif v not in f.options:
+                raise HTTPException(422, f"answer '{f.id}' must be one of: {', '.join(f.options)}")
         if f.type == "text" and len(v) > 200:
             raise HTTPException(422, f"answer '{f.id}' is too long (max 200)")
     body.answers = {k: v.strip() for k, v in body.answers.items() if v and v.strip()}
@@ -95,7 +99,7 @@ def join(slug: str, body: ParticipantCreate, db: Session = Depends(get_session))
         code = random_code()
     p = Participant(
         event_id=e.id, name=body.name.strip(), role=body.role.strip(), offer=body.offer.strip(),
-        seek=body.seek.strip(), interests=body.interests, goal=body.goal,
+        seek=body.seek.strip(), interests=body.interests, goal=body.goal, goal_text=body.goal_text,
         contacts={k: v for k, v in body.contacts.model_dump().items() if v},
         answers=body.answers, token_hash=hash_token(token), card_code=code,
         offer_vec=o, seek_vec=s, interest_vec=i,

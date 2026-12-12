@@ -6,20 +6,26 @@ export type Goal =
   | "job"
   | "hire"
   | "cofounder"
+  | "investor_seek"
+  | "investor"
   | "mentor"
   | "mentee"
   | "partners"
-  | "networking";
+  | "networking"
+  | "other";
 
 export const GOAL_LABELS: Record<Goal, string> = {
   team: "Ищу команду или людей в команду",
   job: "Ищу работу или стажировку",
   hire: "Нанимаю",
   cofounder: "Ищу кофаундера",
+  investor_seek: "Ищу инвестора",
+  investor: "Инвестирую в стартапы",
   mentor: "Хочу быть ментором",
   mentee: "Ищу ментора",
   partners: "Ищу партнёров или клиентов",
   networking: "Просто знакомлюсь",
+  other: "Другое (впишу своё)",
 };
 
 export type Theme = "glass" | "minimal" | "badge";
@@ -37,6 +43,7 @@ export interface FormField {
   type: "text" | "select";
   options: string[];
   required: boolean;
+  allow_other?: boolean; // select: можно вписать своё значение; отсутствует = true
 }
 
 export interface Modules {
@@ -87,6 +94,35 @@ export interface Winner {
   prize: string | null;
 }
 
+// ---- конструктор публичной страницы события ----
+interface HubBlockBase { id: string; hidden?: boolean; title?: string | null }
+export type HubBuiltinType = "hero" | "gallery" | "media_button" | "program" | "winners" | "materials" | "participants" | "cta";
+export interface FaqItem { q: string; a: string }
+export interface PartnerItem { name: string; logo_url?: string | null; photo_id?: string | null; url?: string | null }
+export type HubBlock =
+  | (HubBlockBase & { type: HubBuiltinType })
+  | (HubBlockBase & { type: "text"; body: string; align?: "left" | "center" })
+  | (HubBlockBase & { type: "video"; url: string; caption?: string | null })
+  | (HubBlockBase & { type: "image"; photo_id?: string | null; url?: string | null; caption?: string | null })
+  | (HubBlockBase & { type: "button"; label: string; url: string; style?: "primary" | "ghost" })
+  | (HubBlockBase & { type: "countdown"; target: string; label?: string | null })
+  | (HubBlockBase & { type: "faq"; items: FaqItem[] })
+  | (HubBlockBase & { type: "partners"; items: PartnerItem[] });
+export type HubBlockType = HubBlock["type"];
+
+export type HubCardStyle = "glass" | "solid" | "outline";
+export type HubRadius = "sm" | "md" | "lg";
+export type HubFont = "default" | "rounded" | "serif";
+export interface HubStyle {
+  bg: string | null;
+  bg2: string | null;
+  accent2: string | null;
+  text: string | null;
+  card: HubCardStyle;
+  radius: HubRadius;
+  font: HubFont;
+}
+
 export interface EventConfig {
   card_design: CardDesign;
   phase: Phase;
@@ -107,6 +143,8 @@ export interface EventConfig {
   goals: Goal[];
   fields: FormField[];
   modules: Modules;
+  hub_blocks: HubBlock[] | null; // null = раскладка по умолчанию
+  hub_style: HubStyle | null;
 }
 
 export interface EventInfo {
@@ -154,6 +192,7 @@ export interface PublicProfile {
   seek: string;
   interests: string[];
   goal: Goal;
+  goal_text?: string | null;
   answers?: Record<string, string>;
 }
 
@@ -171,6 +210,7 @@ export interface JoinRequest {
   seek: string;
   interests: string[];
   goal: Goal;
+  goal_text?: string | null;
   answers?: Record<string, string>;
   contacts: Contacts;
 }
@@ -466,6 +506,25 @@ function demoLoad(slug: string): DemoEventRec {
         ],
         card_design: { ...DEFAULT_CARD_DESIGN, material: "holo", base: "#0d1b3a", title: "KazIT Meetup", subtitle: "Алматы · 14.12" },
         fields: [{ id: "track", label: "Трек", type: "select", options: ["AI", "FinTech", "Cloud"], required: true }],
+        hub_blocks: [
+          { id: "hero", type: "hero" },
+          { id: "cta", type: "cta" },
+          { id: "countdown", type: "countdown", target: "2026-12-14T10:00", label: "До начала митапа" },
+          { id: "welcome", type: "text", title: "Добро пожаловать", align: "center", body: "KazIT Meetup — день, когда айтишники Алматы знакомятся, делятся опытом и собирают команды.\n\nСмотрите программу, находите людей через SmartMeet и забирайте фото после мероприятия." },
+          { id: "video", type: "video", url: "https://www.youtube.com/watch?v=jNQXAC9IVRw", caption: "Как прошёл прошлый митап" },
+          { id: "program", type: "program" },
+          { id: "gallery", type: "gallery" },
+          { id: "media_button", type: "media_button" },
+          { id: "winners", type: "winners" },
+          { id: "faq", type: "faq", items: [
+            { q: "Нужно ли регистрироваться заранее?", a: "Нет, достаточно прийти и отсканировать QR-код на входе." },
+            { q: "Есть ли парковка?", a: "Да, бесплатная парковка у главного корпуса университета." },
+            { q: "Будет ли запись докладов?", a: "Да, записи появятся на этой странице через несколько дней после митапа." },
+          ] },
+          { id: "partners", type: "partners", title: "Партнёры", items: [{ name: "Narxoz University" }, { name: "Kaspi Lab" }, { name: "Beeline Kazakhstan" }, { name: "Astana Hub" }] },
+          { id: "materials", type: "materials" },
+          { id: "participants", type: "participants" },
+        ],
       },
     };
   }
@@ -501,7 +560,7 @@ export async function joinEvent(slug: string, body: JoinRequest): Promise<JoinRe
   if (DEMO) {
     await delay();
     demo.slug = slug;
-    const participant: PublicProfile = { id: "me", name: body.name, role: body.role, offer: body.offer, seek: body.seek, interests: body.interests, goal: body.goal, answers: body.answers ?? {} };
+    const participant: PublicProfile = { id: "me", name: body.name, role: body.role, offer: body.offer, seek: body.seek, interests: body.interests, goal: body.goal, goal_text: body.goal === "other" ? (body.goal_text ?? "").trim() || null : null, answers: body.answers ?? {} };
     try { localStorage.setItem("smartmeet:demo:me", JSON.stringify({ participant, contacts: body.contacts })); } catch {}
     setCardCode(slug, DEMO_SELF_CODE);
     return { participant, contacts: body.contacts, token: "demo-token", card_code: DEMO_SELF_CODE };
@@ -598,7 +657,7 @@ export async function previewRecs(
   body: { config: EventConfig; participant_id?: string | null; limit?: number },
 ): Promise<PreviewResponse> {
   const adminToken = getAdminToken(slug);
-  const payload = { config: body.config, limit: body.limit ?? 5, ...(body.participant_id ? { participant_id: body.participant_id } : {}) };
+  const payload = { config: { ...body.config, hub_blocks: null, hub_style: null }, limit: body.limit ?? 5, ...(body.participant_id ? { participant_id: body.participant_id } : {}) };
   if (DEMO) {
     await delay(300);
     demoCheckAdmin(slug, adminToken);
@@ -712,7 +771,7 @@ export async function updateMe(token: string, body: JoinRequest): Promise<MeResp
   if (DEMO) {
     await delay();
     const old = demoMe();
-    const participant: PublicProfile = { id: old?.participant.id ?? "me", name: body.name, role: body.role, offer: body.offer, seek: body.seek, interests: body.interests, goal: body.goal, answers: body.answers ?? {} };
+    const participant: PublicProfile = { id: old?.participant.id ?? "me", name: body.name, role: body.role, offer: body.offer, seek: body.seek, interests: body.interests, goal: body.goal, goal_text: body.goal === "other" ? (body.goal_text ?? "").trim() || null : null, answers: body.answers ?? {} };
     try { localStorage.setItem("smartmeet:demo:me", JSON.stringify({ participant, contacts: body.contacts })); } catch {}
     return { participant, contacts: body.contacts, event: demoEvent(demo.slug), card_code: DEMO_SELF_CODE };
   }

@@ -10,6 +10,7 @@ import { validateConfig, withDefaults } from "@/lib/config";
 import { Logo } from "@/components/ui";
 import { AboutSection, AppearanceSection, CardDesignSection, CardsSection, FieldsSection, GallerySection, GoalsSection, Icons, ModulesSection, ScenarioSection, WinnersSection, inputCls } from "@/components/admin/Sections";
 import { PreviewPanel } from "@/components/admin/Preview";
+import { HubBuilderSection, HubPagePreview, HubStyleSection } from "@/components/admin/HubBuilder";
 
 type Phase = "checking" | "need-token" | "loading" | "ready" | "error";
 
@@ -40,6 +41,8 @@ export default function AdminPage() {
   const [justSaved, setJustSaved] = useState(false);
   const [copied, setCopied] = useState(false);
   const [origin, setOrigin] = useState("");
+  const [asideTab, setAsideTab] = useState<"feed" | "page">("feed");
+  const [pageRev, setPageRev] = useState(0);
 
   const load = useCallback(async () => {
     setPhase("loading");
@@ -118,6 +121,7 @@ export default function AdminPage() {
       setDraft((d) => (d && JSON.stringify(d) === JSON.stringify(sent) ? cfg : d));
       setData((d) => (d ? { ...d, event: ev } : d));
       setJustSaved(true);
+      setPageRev((n) => n + 1);
     } catch (e) {
       if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
         clearAdminToken(slug);
@@ -251,6 +255,8 @@ export default function AdminPage() {
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]">
         <div className="space-y-6">
           <AboutSection slug={slug} cfg={draft} patch={patch} />
+          <HubBuilderSection slug={slug} cfg={draft} patch={patch} onAuthError={onAuthError} />
+          <HubStyleSection cfg={draft} patch={patch} />
           <GallerySection slug={slug} onAuthError={onAuthError} />
           <WinnersSection cfg={draft} patch={patch} />
           <AppearanceSection cfg={draft} patch={patch} />
@@ -262,14 +268,23 @@ export default function AdminPage() {
           <CardsSection slug={slug} cfg={draft} patch={patch} onAuthError={onAuthError} />
         </div>
         <aside className="min-w-0 lg:sticky lg:top-4" aria-label="Живое превью">
-          <PreviewPanel
-            slug={slug}
-            draft={draft}
-            eventName={name}
-            participants={data.participants}
-            participantsCount={data.stats.participants}
-            onAuthError={onAuthError}
-          />
+          <div role="tablist" aria-label="Превью" className="mb-3 flex gap-1 rounded-xl border border-white/10 bg-black/20 p-1">
+            {([["feed", "Лента и карта"], ["page", "Страница события"]] as const).map(([k, l]) => (
+              <button key={k} type="button" role="tab" aria-selected={asideTab === k} onClick={() => setAsideTab(k)} className={`flex-1 rounded-lg px-3 py-1.5 text-sm transition ${asideTab === k ? "bg-[#2f8cff] text-white" : "text-[#9db2dd] hover:text-white"}`}>{l}</button>
+            ))}
+          </div>
+          {asideTab === "feed" ? (
+            <PreviewPanel
+              slug={slug}
+              draft={draft}
+              eventName={name}
+              participants={data.participants}
+              participantsCount={data.stats.participants}
+              onAuthError={onAuthError}
+            />
+          ) : (
+            <HubPagePreview slug={slug} rev={pageRev} />
+          )}
         </aside>
       </div>
     </div>

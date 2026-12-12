@@ -1,12 +1,14 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ApiError, getHub, getToken, photoSrc, type EventConfig, type HubData, type HubParticipant, type Material, type Photo, type ProgramItem, type Winner } from "@/lib/api";
+import { ApiError, getHub, getToken, photoSrc, type EventConfig, type HubBlock, type HubData, type HubParticipant, type Material, type Photo, type ProgramItem, type Winner } from "@/lib/api";
 import { ErrorBox, Logo, Spinner } from "@/components/ui";
 import { ThemeScope } from "@/components/ThemeScope";
 import { MATERIAL_LABEL, MaterialIcon, safeUrl } from "@/components/MaterialIcon";
+import { ButtonBlock, CountdownBlock, FaqBlock, ImageBlock, PartnersBlock, Section, TextBlock, VideoBlock, type BlockCtx } from "@/components/hub/CustomBlocks";
+import { defaultBlocks } from "@/lib/hub";
 
 const FIRST_PEOPLE = 30;
 
@@ -15,23 +17,11 @@ function imgSrc(u: string): string | undefined {
   return safeUrl(u) ?? (u.startsWith("/demo/") ? u : undefined);
 }
 
-function Section({ title, count, children }: { title: string; count?: number; children: React.ReactNode }) {
-  return (
-    <section className="neon-card space-y-3 p-5">
-      <h2 className="font-display text-lg font-semibold">
-        {title}
-        {count !== undefined && <span className="ml-2 text-sm font-normal text-ink3">{count}</span>}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-function Media({ items }: { items: Material[] }) {
+function Media({ items, title }: { items: Material[]; title?: string }) {
   const photos = items.filter((m) => m.kind === "photo" && imgSrc(m.url) && /\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(m.url));
   const rest = items.filter((m) => !photos.includes(m));
   return (
-    <Section title="Фото и видео">
+    <Section title={title ?? "Фото и видео"}>
       {photos.length > 0 && (
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {photos.map((m) => (
@@ -60,9 +50,9 @@ function Media({ items }: { items: Material[] }) {
             return (
               <li key={m.id}>
                 {href ? (
-                  <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`${MATERIAL_LABEL[m.kind]}: ${m.title} (откроется в новой вкладке)`} className="flex items-center gap-3 rounded-xl border border-line bg-[#060c24] p-2.5 transition hover:border-cyan">{body}</a>
+                  <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`${MATERIAL_LABEL[m.kind]}: ${m.title} (откроется в новой вкладке)`} className="flex items-center gap-3 rounded-xl border border-line bg-[var(--hub-inner,#060c24)] p-2.5 transition hover:border-cyan">{body}</a>
                 ) : (
-                  <div className="flex items-center gap-3 rounded-xl border border-line bg-[#060c24] p-2.5">{body}</div>
+                  <div className="flex items-center gap-3 rounded-xl border border-line bg-[var(--hub-inner,#060c24)] p-2.5">{body}</div>
                 )}
               </li>
             );
@@ -73,11 +63,11 @@ function Media({ items }: { items: Material[] }) {
   );
 }
 
-function People({ list, total }: { list: HubParticipant[]; total: number }) {
+function People({ list, total, title }: { list: HubParticipant[]; total: number; title?: string }) {
   const [all, setAll] = useState(false);
   const shown = all ? list : list.slice(0, FIRST_PEOPLE);
   return (
-    <Section title="Участники" count={total}>
+    <Section title={title ?? "Участники"} count={total}>
       <ul className="flex flex-wrap gap-2" style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {shown.map((p, i) => {
           const inner = (
@@ -86,7 +76,7 @@ function People({ list, total }: { list: HubParticipant[]; total: number }) {
               {p.role && <span className="text-ink3"> · {p.role}</span>}
             </>
           );
-          const cls = "block max-w-full truncate rounded-full border border-line bg-[#0D1B4A] px-3 py-1.5 text-xs";
+          const cls = "block max-w-full truncate rounded-full border border-line bg-[var(--hub-inner,#0D1B4A)] px-3 py-1.5 text-xs";
           return (
             <li key={`${p.card_code ?? p.name}-${i}`} className="max-w-full">
               {p.card_code ? <Link href={`/c/${encodeURIComponent(p.card_code)}`} className={`${cls} transition hover:border-cyan`}>{inner}</Link> : <span className={cls}>{inner}</span>}
@@ -140,7 +130,7 @@ function Lightbox({ photos, index, onClose, onIndex }: { photos: Photo[]; index:
   );
 }
 
-function Gallery({ photos }: { photos: Photo[] }) {
+function Gallery({ photos, title }: { photos: Photo[]; title?: string | null }) {
   const [open, setOpen] = useState<number | null>(null);
   const [first, ...rest] = photos;
   const thumb = (ph: Photo, i: number, cls: string) => (
@@ -150,6 +140,7 @@ function Gallery({ photos }: { photos: Photo[] }) {
   );
   return (
     <section aria-label="Фото с мероприятия" className="space-y-2">
+      {title && <h2 className="font-display text-lg font-semibold">{title}</h2>}
       {thumb(first, 0, "aspect-[16/9]")}
       {rest.length > 0 && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -182,18 +173,18 @@ const PODIUM: Record<1 | 2 | 3, { medal: string; color: string; order: string; l
   3: { medal: "🥉", color: "#d98f5c", order: "", lift: "" },
 };
 
-function Podium({ winners }: { winners: Winner[] }) {
+function Podium({ winners, title }: { winners: Winner[]; title?: string | null }) {
   const list = [...winners].sort((a, b) => a.place - b.place);
   return (
     <section className="neon-card space-y-4 p-5" aria-label="Победители">
-      <h2 className="text-center font-display text-lg font-semibold">🏆 Победители</h2>
+      <h2 className="text-center font-display text-lg font-semibold">{title ?? "🏆 Победители"}</h2>
       <ol className="flex flex-col gap-3" style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {list.map((w) => {
           const st = PODIUM[w.place];
           return (
             <li
               key={w.place}
-              className={`min-w-0 rounded-2xl border bg-[#0D1B4A] p-4 text-center ${st.order} ${st.lift}`}
+              className={`min-w-0 rounded-2xl border bg-[var(--hub-inner,#0D1B4A)] p-4 text-center ${st.order} ${st.lift}`}
               style={{ borderColor: st.color, boxShadow: `0 0 24px -12px ${st.color}` }}
             >
               <div className="text-3xl" aria-hidden="true">{st.medal}</div>
@@ -242,7 +233,7 @@ function nowAndNext(program: ProgramItem[], eventDate: string | null, now: Date)
   return { current, next };
 }
 
-function Program({ program, eventDate }: { program: ProgramItem[]; eventDate: string | null }) {
+function Program({ program, eventDate, title }: { program: ProgramItem[]; eventDate: string | null; title?: string }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     if (!eventDate) return;
@@ -251,7 +242,7 @@ function Program({ program, eventDate }: { program: ProgramItem[]; eventDate: st
   }, [eventDate]);
   const mark = nowAndNext(program, eventDate, now);
   return (
-    <Section title="Программа">
+    <Section title={title ?? "Программа"}>
       <ol className="space-y-0" style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {program.map((it, i) => {
           const isNow = mark?.current === i;
@@ -332,44 +323,69 @@ export default function HubPage() {
   const cfg = event.config;
   const finished = cfg.phase === "finished";
   const meta = [cfg.date_text, cfg.place].filter(Boolean).join(" · ");
-  const media = hub.materials.length > 0 ? <Media items={hub.materials} /> : null;
-  const program = cfg.program.length > 0 && <Program program={cfg.program} eventDate={cfg.event_date} />;
-  const gallery = hub.photos.length > 0 && <Gallery photos={hub.photos} />;
-  const mediaLink = <MediaLink cfg={cfg} finished={finished} />;
-  const podium = cfg.winners.length > 0 && <Podium winners={cfg.winners} />;
+  const ctx: BlockCtx = { slug, photos: hub.photos };
+  // без hub_blocks — раскладка по умолчанию (зависит от фазы); с hub_blocks — ровно тот порядок, что задал организатор
+  const blocks: HubBlock[] = cfg.hub_blocks ?? defaultBlocks(cfg.phase);
+  const t = (b: HubBlock) => b.title || undefined;
+
+  function renderBlock(b: HubBlock): React.ReactNode {
+    switch (b.type) {
+      case "hero":
+        return (
+          <header className="pt-2 text-center">
+            {cfg.logo ? (
+              <img src={cfg.logo} alt="" className="mx-auto h-16 w-16 rounded-2xl object-cover" />
+            ) : (
+              <div aria-hidden="true" className="btn-accent mx-auto grid h-16 w-16 place-items-center rounded-2xl font-display text-2xl font-bold">{(event.name.trim()[0] || "?").toUpperCase()}</div>
+            )}
+            <p className="mt-4 text-xs uppercase tracking-widest text-ink3">{finished ? "Мероприятие завершилось" : "Мероприятие"}</p>
+            <h1 className="glow-text mt-1 font-display text-3xl font-bold leading-tight">{b.title || event.name}</h1>
+            {cfg.tagline && <p className="mt-2 text-sm text-ink2">{cfg.tagline}</p>}
+            {meta && <p className="mt-2 text-sm text-ink">{meta}</p>}
+            <p className="mt-2 text-sm text-ink3">Участников: {hub!.participants_count}</p>
+          </header>
+        );
+      case "cta":
+        return (
+          <div className="space-y-2">
+            {joined ? (
+              <Link href={`/e/${slug}/feed`} className="btn-accent block w-full rounded-xl py-3.5 text-center text-base">Открыть мою ленту</Link>
+            ) : finished ? (
+              <>
+                <p className="rounded-xl border border-line bg-[var(--hub-inner,#0D1B4A)] p-3 text-center text-sm text-ink2">Мероприятие завершилось. Фото, видео и итоги ниже.</p>
+                <Link href={`/e/${slug}`} className="btn-ghost block w-full rounded-xl py-3 text-center text-sm">Найти знакомства на событии</Link>
+              </>
+            ) : (
+              <Link href={`/e/${slug}`} className="btn-accent block w-full rounded-xl py-3.5 text-center text-base">Найти знакомства на событии</Link>
+            )}
+          </div>
+        );
+      case "gallery":
+        return hub!.photos.length > 0 ? <Gallery photos={hub!.photos} title={t(b)} /> : null;
+      case "media_button":
+        return <MediaLink cfg={cfg} finished={finished} />;
+      case "program":
+        return cfg.program.length > 0 ? <Program program={cfg.program} eventDate={cfg.event_date} title={t(b)} /> : null;
+      case "winners":
+        return cfg.winners.length > 0 ? <Podium winners={cfg.winners} title={t(b)} /> : null;
+      case "materials":
+        return hub!.materials.length > 0 ? <Media items={hub!.materials} title={t(b)} /> : null;
+      case "participants":
+        return hub!.participants && hub!.participants.length > 0 ? <People list={hub!.participants} total={hub!.participants_count} title={t(b)} /> : null;
+      case "text": return <TextBlock b={b} />;
+      case "video": return <VideoBlock b={b} />;
+      case "image": return <ImageBlock b={b} ctx={ctx} />;
+      case "button": return <ButtonBlock b={b} />;
+      case "countdown": return <CountdownBlock b={b} />;
+      case "faq": return <FaqBlock b={b} />;
+      case "partners": return <PartnersBlock b={b} ctx={ctx} />;
+      default: return null; // неизвестный тип (прямая совместимость)
+    }
+  }
 
   return (
-    <ThemeScope config={cfg} className="space-y-5 pb-8">
-      <header className="pt-2 text-center">
-        {cfg.logo ? (
-          <img src={cfg.logo} alt="" className="mx-auto h-16 w-16 rounded-2xl object-cover" />
-        ) : (
-          <div aria-hidden="true" className="btn-accent mx-auto grid h-16 w-16 place-items-center rounded-2xl font-display text-2xl font-bold">{(event.name.trim()[0] || "?").toUpperCase()}</div>
-        )}
-        <p className="mt-4 text-xs uppercase tracking-widest text-ink3">{finished ? "Мероприятие завершилось" : "Мероприятие"}</p>
-        <h1 className="glow-text mt-1 font-display text-3xl font-bold leading-tight">{event.name}</h1>
-        {cfg.tagline && <p className="mt-2 text-sm text-ink2">{cfg.tagline}</p>}
-        {meta && <p className="mt-2 text-sm text-ink">{meta}</p>}
-        <p className="mt-2 text-sm text-ink3">Участников: {hub.participants_count}</p>
-      </header>
-
-      <div className="space-y-2">
-        {joined ? (
-          <Link href={`/e/${slug}/feed`} className="btn-accent block w-full rounded-xl py-3.5 text-center text-base">Открыть мою ленту</Link>
-        ) : finished ? (
-          <>
-            <p className="rounded-xl border border-line bg-[#0D1B4A] p-3 text-center text-sm text-ink2">Мероприятие завершилось. Фото, видео и итоги ниже.</p>
-            <Link href={`/e/${slug}`} className="btn-ghost block w-full rounded-xl py-3 text-center text-sm">Найти знакомства на событии</Link>
-          </>
-        ) : (
-          <Link href={`/e/${slug}`} className="btn-accent block w-full rounded-xl py-3.5 text-center text-base">Найти знакомства на событии</Link>
-        )}
-      </div>
-
-      {gallery}
-      {mediaLink}
-      {finished ? <>{podium}{media}{program}</> : <>{program}{podium}{media}</>}
-      {hub.participants && hub.participants.length > 0 && <People list={hub.participants} total={hub.participants_count} />}
+    <ThemeScope config={cfg} hub className="space-y-5 pb-8">
+      {blocks.filter((b) => !b.hidden).map((b) => <Fragment key={b.id}>{renderBlock(b)}</Fragment>)}
 
       <footer className="pt-2 text-center text-xs text-ink3">
         <a href="https://dam1r-dev.github.io/smartmeet/" target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">Сделано на SmartMeet</a>

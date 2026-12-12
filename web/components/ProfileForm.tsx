@@ -4,6 +4,7 @@ import { ApiError, GOAL_LABELS, type Contacts, type EventInfo, type Goal, type J
 import { Chip } from "@/components/ui";
 
 const MAX_TAGS = 10;
+const OTHER = "__other__"; // служебное значение <option> «Другое…»
 
 export interface ProfileInitial {
   participant: PublicProfile;
@@ -35,7 +36,17 @@ export function ProfileForm({
   const [tags, setTags] = useState<string[]>(p?.interests ?? []);
   const [tagInput, setTagInput] = useState("");
   const [goal, setGoal] = useState<Goal | "">(p?.goal ?? "");
+  const [goalText, setGoalText] = useState(p?.goal_text ?? "");
   const [answers, setAnswers] = useState<Record<string, string>>(p?.answers ?? {});
+  // select-поля, где выбрано «Другое…» (значение вне списка вариантов тоже считается своим)
+  const [otherOn, setOtherOn] = useState<Record<string, boolean>>(() => {
+    const init: Record<string, boolean> = {};
+    for (const f of event.config.fields) {
+      const v = (p?.answers ?? {})[f.id];
+      if (f.type === "select" && f.allow_other !== false && v && !f.options.includes(v)) init[f.id] = true;
+    }
+    return init;
+  });
   const [telegram, setTelegram] = useState(c?.telegram ?? "");
   const [linkedin, setLinkedin] = useState(c?.linkedin ?? "");
   const [github, setGithub] = useState(c?.github ?? "");
@@ -72,10 +83,14 @@ export function ProfileForm({
     };
     if (!Object.keys(contacts).length) er.contacts = "Укажите хотя бы один контакт";
     if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) er.contacts = "Проверьте формат email";
+    const finalGoal: Goal = goal && event.config.goals.includes(goal) ? goal : (event.config.goals[0] ?? "networking");
+    const gt = goalText.trim();
+    if (finalGoal === "other" && !gt) er.goal_text = "Впишите свою цель";
     for (const f of event.config.fields) {
       const v = (answers[f.id] ?? "").trim();
+      const lim = f.type === "select" ? 80 : 200;
       if (f.required && !v) er[`a_${f.id}`] = "Обязательное поле";
-      else if (v.length > 200) er[`a_${f.id}`] = "Не более 200 символов";
+      else if (v.length > lim) er[`a_${f.id}`] = `Не более ${lim} символов`;
     }
     if (!consent) er.consent = "Нужно согласие на обработку данных";
     setErrors(er);
@@ -91,7 +106,7 @@ export function ProfileForm({
         const v = (answers[f.id] ?? "").trim();
         if (v) cleanAnswers[f.id] = v;
       }
-      await onSubmit({ name: n, role: r, offer: o, seek: s, interests, goal: goal && event.config.goals.includes(goal) ? goal : (event.config.goals[0] ?? "networking"), answers: cleanAnswers, contacts });
+      await onSubmit({ name: n, role: r, offer: o, seek: s, interests, goal: finalGoal, goal_text: finalGoal === "other" ? gt : null, answers: cleanAnswers, contacts });
     } catch (err) {
       setFormError(err instanceof ApiError && err.status === 422 ? "Проверьте заполнение полей" : err instanceof Error ? err.message : "Ошибка");
     } finally {
@@ -167,6 +182,13 @@ export function ProfileForm({
             <option key={g} value={g}>{GOAL_LABELS[g]}</option>
           ))}
         </select>
+        {activeGoal === "other" && (
+          <div className="mt-2">
+            <label className="mb-1 block text-sm text-ink2" htmlFor="goal_text">Ваша цель</label>
+            <input id="goal_text" className="field" maxLength={80} required value={goalText} onChange={(e) => setGoalText(e.target.value)} placeholder="Например: найти соавтора для книги" />
+            {err("goal_text")}
+          </div>
+        )}
       </div>
 
       {event.config.fields.map((f) => (
@@ -176,12 +198,32 @@ export function ProfileForm({
             {f.required && <span className="ml-1 text-[#FF7A8A]" aria-hidden="true">*</span>}
           </label>
           {f.type === "select" ? (
-            <select id={`a_${f.id}`} className="field" value={answers[f.id] ?? ""} required={f.required} onChange={(e) => setAnswers({ ...answers, [f.id]: e.target.value })}>
-              <option value="">Выберите…</option>
-              {f.options.map((o) => (
-                <option key={o} value={o}>{o}</option>
-              ))}
-            </select>
+            <>
+              <select
+                id={`a_${f.id}`}
+                className="field"
+                value={otherOn[f.id] ? OTHER : (answers[f.id] ?? "")}
+                required={f.required}
+                onChange={(e) => {
+                  if (e.target.value === OTHER) {
+                    setOtherOn({ ...otherOn, [f.id]: true });
+                    setAnswers({ ...answers, [f.id]: f.options.includes(answers[f.id] ?? "") ? "" : (answers[f.id] ?? "") });
+                  } else {
+                    setOtherOn({ ...otherOn, [f.id]: false });
+                    setAnswers({ ...answers, [f.id]: e.target.value });
+                  }
+                }}
+              >
+                <option value="">Выберите…</option>
+                {f.options.map((o) => (
+                  <option key={o} value={o}>{o}</option>
+                ))}
+                {f.allow_other !== false && <option value={OTHER}>Другое…</option>}
+              </select>
+              {f.allow_other !== false && otherOn[f.id] && (
+                <input className="field mt-2" aria-label={`${f.label}: свой вариант`} maxLength={80} placeholder="Впишите свой вариант" value={answers[f.id] ?? ""} onChange={(e) => setAnswers({ ...answers, [f.id]: e.target.value })} />
+              )}
+            </>
           ) : (
             <input id={`a_${f.id}`} className="field" maxLength={200} value={answers[f.id] ?? ""} onChange={(e) => setAnswers({ ...answers, [f.id]: e.target.value })} />
           )}

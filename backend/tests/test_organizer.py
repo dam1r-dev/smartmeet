@@ -82,7 +82,7 @@ def test_invalid_config_422(client):
 
 def test_join_validates_answers_and_goal(client):
     _, h = mk(client)
-    fields = [{"id": "track", "label": "Трек", "type": "select", "options": ["AI", "Open"], "required": True},
+    fields = [{"id": "track", "label": "Трек", "type": "select", "options": ["AI", "Open"], "required": True, "allow_other": False},
               {"id": "note", "label": "Заметка", "type": "text"}]
     client.put("/events/org", json={"config": cfg(fields=fields, goals=["team", "job"])}, headers=h)
     url = "/events/org/participants"

@@ -1,12 +1,14 @@
 import re
 import uuid
 from datetime import date, datetime
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-Goal = Literal["team", "job", "hire", "cofounder", "mentor", "mentee", "partners", "networking"]
-ALL_GOALS = ["team", "job", "hire", "cofounder", "mentor", "mentee", "partners", "networking"]
+Goal = Literal["team", "job", "hire", "cofounder", "investor_seek", "investor", "mentor", "mentee",
+               "partners", "networking", "other"]
+ALL_GOALS = ["team", "job", "hire", "cofounder", "investor_seek", "investor", "mentor", "mentee",
+             "partners", "networking", "other"]
 Theme = Literal["glass", "minimal", "badge"]
 Scenario = Literal["hackathon", "jobfair", "conference", "custom"]
 
@@ -46,6 +48,7 @@ class FormField(BaseModel):
     type: Literal["text", "select"] = "text"
     options: list[str] = Field(default_factory=list)
     required: bool = False
+    allow_other: bool = True  # select: можно вписать своё значение (options — подсказки)
 
     @field_validator("id")
     @classmethod
@@ -133,6 +136,260 @@ class Winner(BaseModel):
         return v or None
 
 
+# ---------- Конструктор публичной страницы события ----------
+_BLOCK_ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+_COUNTDOWN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
+
+
+def _https_url(v: str) -> str:
+    v = v.strip()
+    if not v.startswith("https://") or len(v) <= len("https://") or any(c.isspace() for c in v):
+        raise ValueError("url must be an https:// URL without spaces")
+    return v
+
+
+def _uuid_str(v: str) -> str:
+    try:
+        return str(uuid.UUID(v))
+    except (ValueError, AttributeError, TypeError):
+        raise ValueError("photo_id must be a UUID")
+
+
+class _BlockBase(BaseModel):
+    id: str
+    hidden: bool = False
+    title: Optional[str] = Field(default=None, max_length=80)
+
+    @field_validator("id")
+    @classmethod
+    def _id(cls, v):
+        if not _BLOCK_ID.match(v):
+            raise ValueError("block id must match ^[A-Za-z0-9_-]{1,40}$")
+        return v
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _title(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            return v or None
+        return v
+
+
+class HeroBlock(_BlockBase):
+    type: Literal["hero"]
+
+
+class GalleryBlock(_BlockBase):
+    type: Literal["gallery"]
+
+
+class MediaButtonBlock(_BlockBase):
+    type: Literal["media_button"]
+
+
+class ProgramBlock(_BlockBase):
+    type: Literal["program"]
+
+
+class WinnersBlock(_BlockBase):
+    type: Literal["winners"]
+
+
+class MaterialsBlock(_BlockBase):
+    type: Literal["materials"]
+
+
+class ParticipantsBlock(_BlockBase):
+    type: Literal["participants"]
+
+
+class CtaBlock(_BlockBase):
+    type: Literal["cta"]
+
+
+class TextBlock(_BlockBase):
+    type: Literal["text"]
+    body: str = Field(min_length=1, max_length=4000)
+    align: Literal["left", "center"] = "left"
+
+
+class VideoBlock(_BlockBase):
+    type: Literal["video"]
+    url: str = Field(max_length=500)
+    caption: Optional[str] = Field(default=None, max_length=140)
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v):
+        return _https_url(v)
+
+    @field_validator("caption", mode="before")
+    @classmethod
+    def _cap(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            return v or None
+        return v
+
+
+class ImageBlock(_BlockBase):
+    type: Literal["image"]
+    photo_id: Optional[str] = None
+    url: Optional[str] = Field(default=None, max_length=500)
+    caption: Optional[str] = Field(default=None, max_length=140)
+
+    @field_validator("photo_id", "url", "caption", mode="before")
+    @classmethod
+    def _blank(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            return v or None
+        return v
+
+    @field_validator("photo_id")
+    @classmethod
+    def _pid(cls, v):
+        return None if v is None else _uuid_str(v)
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v):
+        return None if v is None else _https_url(v)
+
+    @model_validator(mode="after")
+    def _one(self):
+        if not self.photo_id and not self.url:
+            raise ValueError("image block needs photo_id or url")
+        return self
+
+
+class ButtonBlock(_BlockBase):
+    type: Literal["button"]
+    label: str = Field(min_length=1, max_length=40)
+    url: str = Field(max_length=500)
+    style: Literal["primary", "ghost"] = "primary"
+
+    @field_validator("label", mode="before")
+    @classmethod
+    def _label(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v):
+        return _https_url(v)
+
+
+class CountdownBlock(_BlockBase):
+    type: Literal["countdown"]
+    target: str
+    label: Optional[str] = Field(default=None, max_length=60)
+
+    @field_validator("target")
+    @classmethod
+    def _target(cls, v):
+        v = v.strip()
+        if not _COUNTDOWN.match(v):
+            raise ValueError("target must be YYYY-MM-DDTHH:MM")
+        try:
+            datetime.fromisoformat(v)
+        except ValueError:
+            raise ValueError("target must be a valid datetime")
+        return v
+
+    @field_validator("label", mode="before")
+    @classmethod
+    def _label(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            return v or None
+        return v
+
+
+class FaqItem(BaseModel):
+    q: str = Field(min_length=1, max_length=140)
+    a: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("q", "a", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+
+class FaqBlock(_BlockBase):
+    type: Literal["faq"]
+    items: list[FaqItem] = Field(default_factory=list, max_length=20)
+
+
+class PartnerItem(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    logo_url: Optional[str] = Field(default=None, max_length=500)
+    photo_id: Optional[str] = None
+    url: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("name", "logo_url", "photo_id", "url", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+        return v
+
+    @field_validator("logo_url", "photo_id", "url", mode="before")
+    @classmethod
+    def _blank(cls, v):
+        return v or None
+
+    @field_validator("logo_url", "url")
+    @classmethod
+    def _https(cls, v):
+        return None if v is None else _https_url(v)
+
+    @field_validator("photo_id")
+    @classmethod
+    def _pid(cls, v):
+        return None if v is None else _uuid_str(v)
+
+
+class PartnersBlock(_BlockBase):
+    type: Literal["partners"]
+    items: list[PartnerItem] = Field(default_factory=list, max_length=24)
+
+
+HubBlock = Annotated[
+    Union[
+        HeroBlock, GalleryBlock, MediaButtonBlock, ProgramBlock, WinnersBlock, MaterialsBlock, ParticipantsBlock, CtaBlock,
+        TextBlock, VideoBlock, ImageBlock, ButtonBlock, CountdownBlock, FaqBlock, PartnersBlock,
+    ],
+    Field(discriminator="type"),
+]
+_SINGLETON_TYPES = {"hero", "gallery", "media_button", "program", "winners", "materials", "participants", "cta"}
+
+
+def _opt_hex(v):
+    if isinstance(v, str):
+        v = v.strip()
+        v = v or None
+    if v is not None and not _COLOR.match(v):
+        raise ValueError("color must be #rrggbb")
+    return v
+
+
+class HubStyle(BaseModel):
+    bg: Optional[str] = None
+    bg2: Optional[str] = None
+    accent2: Optional[str] = None
+    text: Optional[str] = None
+    card: Literal["glass", "solid", "outline"] = "glass"
+    radius: Literal["sm", "md", "lg"] = "lg"
+    font: Literal["default", "rounded", "serif"] = "default"
+
+    @field_validator("bg", "bg2", "accent2", "text", mode="before")
+    @classmethod
+    def _hex(cls, v):
+        return _opt_hex(v)
+
+
 class EventConfig(BaseModel):
     card_design: CardDesign = Field(default_factory=CardDesign)
     phase: Literal["live", "finished"] = "live"
@@ -154,6 +411,21 @@ class EventConfig(BaseModel):
     fields: list[FormField] = Field(default_factory=list, max_length=8)
     modules: Modules = Field(default_factory=Modules)
     max_participants: int = Field(default=1000, ge=1, le=10000)
+    hub_blocks: Optional[list[HubBlock]] = Field(default=None, max_length=30)  # None = раскладка по умолчанию
+    hub_style: Optional[HubStyle] = None
+
+    @field_validator("hub_blocks")
+    @classmethod
+    def _hub_blocks(cls, v):
+        if v is None:
+            return v
+        ids = [b.id for b in v]
+        if len(set(ids)) != len(ids):
+            raise ValueError("duplicate hub block ids")
+        types = [b.type for b in v if b.type in _SINGLETON_TYPES]
+        if len(set(types)) != len(types):
+            raise ValueError("built-in hub blocks may appear at most once")
+        return v
 
     @field_validator("accent")
     @classmethod
@@ -313,6 +585,7 @@ class ParticipantCreate(BaseModel):
     seek: str = Field(min_length=3, max_length=500)
     interests: list[str] = Field(default_factory=list, max_length=10)
     goal: Goal
+    goal_text: Optional[str] = Field(default=None, max_length=80)  # своя цель, обязательна при goal == "other"
     contacts: Contacts
     answers: dict[str, str] = Field(default_factory=dict)
 
@@ -332,6 +605,13 @@ class ParticipantCreate(BaseModel):
     def _contacts_required(self):
         if not self.contacts.any_filled():
             raise ValueError("at least one contact is required")
+        gt = (self.goal_text or "").strip()
+        if self.goal == "other":
+            if not gt:
+                raise ValueError("goal_text is required when goal is 'other'")
+            self.goal_text = gt
+        else:
+            self.goal_text = None
         return self
 
 
@@ -343,6 +623,7 @@ class PublicProfile(BaseModel):
     seek: str
     interests: list[str]
     goal: str
+    goal_text: Optional[str] = None
     answers: dict[str, str] = Field(default_factory=dict)
 
 

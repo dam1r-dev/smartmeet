@@ -540,6 +540,12 @@ export function FieldsSection({ cfg, patch, lockedIds }: { cfg: EventConfig; pat
               </label>
             </div>
             {f.type === "select" && <TagInput value={f.options} onChange={(options) => set(i, { options })} label={`Варианты ответа для вопроса ${i + 1}`} />}
+            {f.type === "select" && (
+              <label className="flex items-center gap-2 text-sm text-[#c3cde2]">
+                <input type="checkbox" className="h-4 w-4 accent-[#2f8cff]" checked={f.allow_other !== false} onChange={(e) => set(i, { allow_other: e.target.checked })} />
+                Разрешить свой вариант
+              </label>
+            )}
             <p className="text-[11px] text-[#566380]">id: <code>{f.id}</code></p>
           </li>
         ))}

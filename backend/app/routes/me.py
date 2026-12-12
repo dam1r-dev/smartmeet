@@ -30,7 +30,7 @@ def update_me(body: ParticipantCreate, p: Participant = Depends(current_particip
     p.offer_vec, p.seek_vec, p.interest_vec = compute_vectors(body.offer, body.seek, body.interests, body.role)
     p.name, p.role = body.name.strip(), body.role.strip()
     p.offer, p.seek = body.offer.strip(), body.seek.strip()
-    p.interests, p.goal = body.interests, body.goal
+    p.interests, p.goal, p.goal_text = body.interests, body.goal, body.goal_text
     p.contacts = {k: v for k, v in body.contacts.model_dump().items() if v}
     p.answers = body.answers
     db.commit()

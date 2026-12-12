@@ -7,7 +7,7 @@ W_M, W_I, W_G = 0.55, 0.20, 0.25
 MMR_LAMBDA = 0.7
 MIN_OTHERS_FOR_PERCENTILE = 3
 
-# (goal_i, goal_j) -> совместимость. "networking" с любым = 0.5, остальное 0.3.
+# (goal_i, goal_j) -> совместимость. "networking" и "other" с любым = 0.5, остальное 0.3.
 GOAL_COMPAT: dict[tuple[str, str], float] = {
     ("team", "team"): 1.0,
     ("job", "hire"): 1.0,
@@ -16,6 +16,16 @@ GOAL_COMPAT: dict[tuple[str, str], float] = {
     ("mentee", "mentor"): 1.0,
     ("mentor", "mentee"): 1.0,
     ("partners", "partners"): 0.8,
+    ("investor_seek", "investor"): 1.0,
+    ("investor", "investor_seek"): 1.0,
+    ("investor_seek", "cofounder"): 0.5,
+    ("cofounder", "investor_seek"): 0.5,
+    ("investor_seek", "partners"): 0.5,
+    ("partners", "investor_seek"): 0.5,
+    ("investor", "hire"): 0.4,
+    ("hire", "investor"): 0.4,
+    ("investor", "partners"): 0.4,
+    ("partners", "investor"): 0.4,
 }
 GOAL_NETWORKING = 0.5
 GOAL_DEFAULT = 0.3
@@ -31,11 +41,12 @@ SCENARIO_GOALS: dict[str, tuple[dict[tuple[str, str], float], float, float]] = {
     "hackathon": (_sym({
         ("team", "team"): 1.0, ("cofounder", "cofounder"): 0.9, ("mentee", "mentor"): 0.9,
         ("team", "mentor"): 0.6, ("team", "cofounder"): 0.6, ("partners", "partners"): 0.4,
-        ("job", "hire"): 0.25,
+        ("job", "hire"): 0.25, ("investor_seek", "investor"): 0.7, ("investor_seek", "cofounder"): 0.4,
     }), 0.35, 0.1),
     "jobfair": (_sym({
         ("job", "hire"): 1.0, ("mentee", "mentor"): 0.5, ("mentee", "hire"): 0.6,
         ("job", "mentor"): 0.4, ("partners", "partners"): 0.3, ("team", "team"): 0.2,
+        ("investor_seek", "investor"): 0.4, ("investor", "hire"): 0.3,
     }), 0.25, 0.05),
 }
 
@@ -45,10 +56,10 @@ def goal_compat(gi: str, gj: str, scenario: str | None = None) -> float:
         table, net, default = SCENARIO_GOALS[scenario]
         if (gi, gj) in table:
             return table[(gi, gj)]
-        return net if "networking" in (gi, gj) else default
+        return net if "networking" in (gi, gj) or "other" in (gi, gj) else default
     if (gi, gj) in GOAL_COMPAT:
         return GOAL_COMPAT[(gi, gj)]
-    if gi == "networking" or gj == "networking":
+    if "networking" in (gi, gj) or "other" in (gi, gj):
         return GOAL_NETWORKING
     return GOAL_DEFAULT
 

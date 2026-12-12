@@ -14,6 +14,8 @@ GOAL_TEXT = {
     "mentee": "ищет ментора",
     "partners": "ищет партнёров",
     "networking": "просто знакомится",
+    "investor_seek": "ищет инвестора",
+    "investor": "инвестирует в стартапы",
 }
 
 
@@ -32,7 +34,11 @@ class TemplateExplainer:
     def explain(self, me: dict, other: dict) -> tuple[str, str]:
         name = clip(other["name"], 40)
         parts = [f"Вы ищете {clip(me['seek'])}, а {name} предлагает {clip(other['offer'])}."]
-        g = GOAL_TEXT.get(other.get("goal", ""))
+        if other.get("goal") == "other":
+            gt = clip(other.get("goal_text") or "", 60)
+            g = f"цель: {gt}" if gt else None
+        else:
+            g = GOAL_TEXT.get(other.get("goal", ""))
         if g:
             parts.append(f"{name} {g}.")
         mine = {i.lower(): i for i in me.get("interests", [])}

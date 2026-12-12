@@ -1,18 +1,28 @@
 // Конфиг события: значения по умолчанию, пресеты, валидация (зеркалит docs/ORGANIZER.md)
+import { normalizeBlocks, normalizeStyle, validateHub } from "./hub";
 import type { CardDesign, CardFont, CardLayout, CardMaterial, EventConfig, FormField, Goal, Modules, Scenario, Theme, Weights } from "./api";
 
-export const ALL_GOALS: Goal[] = ["team", "job", "hire", "cofounder", "mentor", "mentee", "partners", "networking"];
+export const ALL_GOALS: Goal[] = ["team", "job", "hire", "cofounder", "investor_seek", "investor", "mentor", "mentee", "partners", "networking", "other"];
 
 export const GOAL_SHORT: Record<Goal, string> = {
   team: "Команда",
   job: "Работа",
   hire: "Найм",
   cofounder: "Кофаундер",
+  investor_seek: "Ищет инвестора",
+  investor: "Инвестор",
   mentor: "Ментор",
   mentee: "Ищу ментора",
   partners: "Партнёры",
   networking: "Нетворкинг",
+  other: "Другое",
 };
+
+/** Подпись цели участника: для «Другое» — его собственный текст. */
+export function goalShort(p: { goal: Goal; goal_text?: string | null }): string {
+  if (p.goal === "other" && p.goal_text?.trim()) return p.goal_text.trim();
+  return GOAL_SHORT[p.goal] ?? p.goal;
+}
 
 export const ACCENT_SWATCHES = ["#2f8cff", "#8b5cff", "#1fd1a5", "#ff5ccf", "#ffb020", "#ff4d4f"];
 
@@ -123,6 +133,8 @@ export const DEFAULT_CONFIG: EventConfig = {
   goals: [...ALL_GOALS],
   fields: [],
   modules: { ...DEFAULT_MODULES },
+  hub_blocks: null,
+  hub_style: null,
 };
 
 export const THEMES: Theme[] = ["glass", "minimal", "badge"];
@@ -154,6 +166,8 @@ export function withDefaults(c?: Partial<EventConfig> | null): EventConfig {
     goals: c?.goals && c.goals.length ? c.goals : [...d.goals],
     fields: c?.fields ?? [],
     modules: { ...d.modules, ...(c?.modules ?? {}) },
+    hub_blocks: normalizeBlocks(c?.hub_blocks),
+    hub_style: normalizeStyle(c?.hub_style),
   };
 }
 
@@ -202,6 +216,7 @@ export function validateConfig(c: EventConfig): string[] {
   if (c.goals.length < 1) errs.push("Выберите хотя бы одну цель участников");
   if (c.scenario === "custom" && weightSum(c.weights) <= 0) errs.push("Хотя бы один вес должен быть больше нуля");
   errs.push(...validateCardDesign(c.card_design));
+  errs.push(...validateHub(c.hub_blocks, c.hub_style));
   const ct = c.certificate.title.trim();
   if (ct.length < 1 || ct.length > 80) errs.push("Сертификат: заголовок от 1 до 80 символов");
   if (c.certificate.signer.trim().length > 80) errs.push("Сертификат: подпись не более 80 символов");
@@ -251,7 +266,7 @@ export function newField(existing: FormField[]): FormField {
   let n = existing.length + 1;
   let id = `field_${n}`;
   while (ids.includes(id)) id = `field_${++n}`;
-  return { id, label: "", type: "text", options: [], required: false };
+  return { id, label: "", type: "text", options: [], required: false, allow_other: true };
 }
 
 /** Ресайз картинки до 256px и data URL ≤ 300 000 символов. */

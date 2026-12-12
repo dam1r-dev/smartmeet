@@ -43,7 +43,7 @@ body {
 
 .btn-accent {
   background: var(--cyan);
-  color: #05070f;
+  color: var(--on-accent, #05070f);
   font-weight: 600;
   box-shadow: 0 0 18px color-mix(in srgb, var(--cyan) 55%, transparent);
   transition: transform 0.1s, box-shadow 0.2s, opacity 0.2s;
@@ -90,8 +90,33 @@ body {
 .neon-card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: var(--hub-radius, 20px);
   box-shadow: 0 0 24px rgba(59, 130, 255, 0.12);
+}
+
+/* Конструктор публичной страницы: стиль задаётся только на странице события (атрибуты data-hub-*) */
+[data-hub-card="solid"] .neon-card {
+  box-shadow: none;
+}
+[data-hub-card="outline"] .neon-card {
+  background: transparent;
+  border: 1.5px solid var(--cyan);
+  box-shadow: none;
+}
+[data-hub-card="glass"][data-hub-bg] .neon-card {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+[data-hub-a2] .btn-accent {
+  background: linear-gradient(135deg, var(--cyan), var(--accent2));
+}
+[data-hub-radius] .btn-accent,
+[data-hub-radius] .btn-ghost {
+  border-radius: max(10px, calc(var(--hub-radius) - 8px));
+}
+[data-hub-font],
+[data-hub-font] .font-display {
+  font-family: var(--hub-font);
 }
 
 .no-scrollbar {
