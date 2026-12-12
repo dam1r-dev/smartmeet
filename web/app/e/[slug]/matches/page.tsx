@@ -34,9 +34,14 @@ export default function MatchesPage() {
     <div className="space-y-4 pb-8">
       <header className="flex items-center justify-between pt-1">
         <Logo size="text-2xl" />
-        <Link href={`/e/${slug}/feed`} className="btn-ghost rounded-full px-4 py-2 text-sm">
-          ← Лента
-        </Link>
+        <div className="flex gap-2">
+          <Link href={`/e/${slug}/profile`} className="btn-ghost rounded-full px-4 py-2 text-sm">
+            ✏️ Моя анкета
+          </Link>
+          <Link href={`/e/${slug}/feed`} className="btn-ghost rounded-full px-4 py-2 text-sm">
+            ← Лента
+          </Link>
+        </div>
       </header>
       <div>
         <h1 className="font-display text-2xl font-semibold">Взаимные мэтчи</h1>

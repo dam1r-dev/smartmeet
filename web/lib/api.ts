@@ -653,6 +653,15 @@ export async function getCard(code: string): Promise<CardOut> {
   return { ...card, materials: card.materials ?? [], matches: card.matches ?? [], event: { ...card.event, config: withDefaults(card.event.config) } };
 }
 
+function demoMe(): { participant: PublicProfile; contacts: Contacts } | null {
+  try {
+    const raw = localStorage.getItem("smartmeet:demo:me");
+    return raw ? (JSON.parse(raw) as { participant: PublicProfile; contacts: Contacts }) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Профиль текущего участника (для Telegram-подключения); в демо ссылки на бота нет. */
 export async function getMe(token: string): Promise<MeResponse | null> {
   if (DEMO) return null;
@@ -661,6 +670,29 @@ export async function getMe(token: string): Promise<MeResponse | null> {
   } catch {
     return null;
   }
+}
+
+/** Профиль для формы редактирования; в отличие от getMe бросает ошибку (в т.ч. 401). */
+export async function getMyProfile(slug: string, token: string): Promise<MeResponse> {
+  if (DEMO) {
+    await delay();
+    const me = demoMe();
+    if (!me) throw new ApiError(401, "Нет анкеты");
+    return { ...me, event: demoEvent(slug), card_code: DEMO_SELF_CODE };
+  }
+  return request<MeResponse>("/me", { token });
+}
+
+/** Сохранить правки анкеты (PUT /me): те же поля и валидация, что при регистрации. */
+export async function updateMe(token: string, body: JoinRequest): Promise<MeResponse> {
+  if (DEMO) {
+    await delay();
+    const old = demoMe();
+    const participant: PublicProfile = { id: old?.participant.id ?? "me", name: body.name, role: body.role, offer: body.offer, seek: body.seek, interests: body.interests, goal: body.goal, answers: body.answers ?? {} };
+    try { localStorage.setItem("smartmeet:demo:me", JSON.stringify({ participant, contacts: body.contacts })); } catch {}
+    return { participant, contacts: body.contacts, event: demoEvent(demo.slug), card_code: DEMO_SELF_CODE };
+  }
+  return request<MeResponse>("/me", { method: "PUT", body, token });
 }
 
 /** Код карты текущего участника: из localStorage или через /me. */
