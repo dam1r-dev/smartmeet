@@ -65,7 +65,7 @@ export interface CertificateConfig {
 
 export type CardMaterial = "metal" | "matte" | "glossy" | "holo" | "glass" | "carbon";
 export type CardFont = "unbounded" | "rubik" | "inter" | "mono" | "serif";
-export type CardLayout = "classic" | "centered" | "minimal";
+export type CardLayout = "classic" | "centered" | "minimal" | "image";
 
 export interface CardDesign {
   material: CardMaterial;

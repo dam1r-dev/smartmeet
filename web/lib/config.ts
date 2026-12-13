@@ -55,7 +55,7 @@ export const DEFAULT_CERTIFICATE = { enabled: true, title: "Сертификат
 
 export const CARD_MATERIALS: CardMaterial[] = ["metal", "matte", "glossy", "holo", "glass", "carbon"];
 export const CARD_FONTS: CardFont[] = ["unbounded", "rubik", "inter", "mono", "serif"];
-export const CARD_LAYOUTS: CardLayout[] = ["classic", "centered", "minimal"];
+export const CARD_LAYOUTS: CardLayout[] = ["classic", "centered", "minimal", "image"];
 export const CARD_MATERIAL_LABEL: Record<CardMaterial, string> = {
   metal: "Металл", matte: "Матовая", glossy: "Глянец", holo: "Голограмма", glass: "Стекло", carbon: "Карбон",
 };
@@ -70,7 +70,7 @@ export const CARD_MATERIAL_SWATCH: Record<CardMaterial, string> = {
 export const CARD_FONT_LABEL: Record<CardFont, string> = {
   unbounded: "Unbounded", rubik: "Rubik", inter: "Inter", mono: "JetBrains Mono", serif: "Playfair",
 };
-export const CARD_LAYOUT_LABEL: Record<CardLayout, string> = { classic: "Классика", centered: "По центру", minimal: "Минимал" };
+export const CARD_LAYOUT_LABEL: Record<CardLayout, string> = { classic: "Классика", centered: "По центру", minimal: "Минимал", image: "Своя картинка" };
 export const CARD_IMAGE_MAX = 600000;
 
 export const DEFAULT_CARD_DESIGN: CardDesign = {

@@ -250,6 +250,12 @@ function LayoutMini({ layout }: { layout: CardLayout }) {
           <div className={`${line} opacity-50`} style={{ left: "32%", top: "68%", width: "36%", height: "5%" }} />
         </>
       )}
+      {layout === "image" && (
+        <div className="absolute inset-0 bg-gradient-to-br from-[#ff5fa2] via-[#b56cff] to-[#2f8cff] opacity-80">
+          <div className="absolute left-[10%] top-[18%] h-[10%] w-[60%] rounded bg-white/80" />
+          <div className="absolute left-[10%] top-[34%] h-[10%] w-[40%] rounded bg-white/80" />
+        </div>
+      )}
       {layout === "minimal" && (
         <>
           <div className="absolute left-1/2 top-[18%] h-[38%] w-[24%] -translate-x-1/2 rounded bg-[#2f8cff]" />
@@ -353,7 +359,7 @@ export function CardDesignSection({ cfg, patch, eventName }: { cfg: EventConfig;
 
       <div>
         <Sub>Раскладка</Sub>
-        <div role="radiogroup" aria-label="Раскладка лицевой стороны" className="grid grid-cols-3 gap-2.5">
+        <div role="radiogroup" aria-label="Раскладка лицевой стороны" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {CARD_LAYOUTS.map((l) => (
             <button key={l} type="button" role="radio" aria-checked={d.layout === l} onClick={() => set({ layout: l })} className={pick(d.layout === l)}>
               <LayoutMini layout={l} />
@@ -361,6 +367,9 @@ export function CardDesignSection({ cfg, patch, eventName }: { cfg: EventConfig;
             </button>
           ))}
         </div>
+        {d.layout === "image" && !d.image && <p className="mt-2 text-xs text-[#ffcf6b]">Загрузите картинку выше — без неё карта покажет только логотип.</p>}
+        {d.layout === "image" && d.image && <p className="mt-2 text-xs text-[#6d7a99]">Картинка показывается целиком, без заголовка и логотипа поверх. Подойдёт готовый макет 1000×630 (пропорции банковской карты).</p>}
+        {d.layout !== "image" && d.image && <p className="mt-2 text-xs text-[#6d7a99]">На картинке уже есть свой текст? Выберите «Своя картинка», чтобы надписи не накладывались.</p>}
       </div>
     </Card>
   );

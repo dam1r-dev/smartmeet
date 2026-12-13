@@ -87,7 +87,7 @@ class CardDesign(BaseModel):
     title: Optional[str] = Field(default=None, min_length=1, max_length=40)
     subtitle: Optional[str] = Field(default=None, max_length=60)
     font: Literal["unbounded", "rubik", "inter", "mono", "serif"] = "unbounded"
-    layout: Literal["classic", "centered", "minimal"] = "classic"
+    layout: Literal["classic", "centered", "minimal", "image"] = "classic"
 
     @field_validator("base", "text_color")
     @classmethod

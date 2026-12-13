@@ -335,6 +335,7 @@ async function drawPhoto(ctx: Ctx, d: CardDesign) {
   ctx.globalAlpha = d.image_opacity;
   coverDraw(ctx, img, img.naturalWidth, img.naturalHeight, 0, 0, LW, LH);
   ctx.restore();
+  if (d.layout === "image") return; // готовый макет: не затемняем, текст уже на картинке
   // затемнение снизу для читаемости текста
   const sc = ctx.createLinearGradient(0, LH * 0.35, 0, LH);
   sc.addColorStop(0, "rgba(0,0,0,0)");
@@ -407,7 +408,6 @@ export async function drawFront(canvas: HTMLCanvasElement, width: number, d: Car
   const { title, subtitle } = frontTexts(d, ev);
   await ensureFonts(d, [title, subtitle, ev.name]);
   const [photo] = await Promise.all([layer === "bg" ? null : loadImage(d.image), loadImage(ev.logo)]);
-  void photo;
   canvas.width = width;
   canvas.height = Math.round(width / CARD_RATIO);
   const ctx = canvas.getContext("2d")!;
@@ -422,6 +422,7 @@ export async function drawFront(canvas: HTMLCanvasElement, width: number, d: Car
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = fg;
   const hasPhoto = !!d.image;
+  if (d.layout === "image" && photo) return; // «Своя картинка»: макет организатора целиком, без нашего текста поверх
   const shadow = () => {
     ctx.shadowColor = hasPhoto ? "rgba(0,0,0,0.55)" : "rgba(0,0,0,0.28)";
     ctx.shadowBlur = hasPhoto ? 22 : 12;

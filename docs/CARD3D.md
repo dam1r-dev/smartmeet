@@ -14,7 +14,7 @@
   "title": null,              // null (= название события) | 1..40
   "subtitle": null,           // null (= tagline события) | 0..60
   "font": "unbounded",        // "unbounded" | "rubik" | "inter" | "mono" | "serif"
-  "layout": "classic"         // "classic" (текст слева внизу) | "centered" | "minimal" (только логотип и название)
+  "layout": "classic"         // "classic" (текст слева внизу) | "centered" | "minimal" (только логотип и название) | "image" (загруженная картинка целиком, без текста поверх)
 }
 ```
 Значения по умолчанию — как выше. Старые конфиги без `card_design` грузятся с дефолтами. Валидация как у остальных полей конфига (422).

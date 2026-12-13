@@ -46,3 +46,10 @@ def test_invalid_card_design_422(client):
     ]:
         r = client.put("/events/org", json={"config": cfg(card_design={**FULL, **bad})}, headers=h)
         assert r.status_code == 422, bad
+
+
+def test_image_layout_accepted(client):
+    """«Своя картинка»: готовый макет организатора без текста поверх."""
+    from app.schemas import CardDesign
+
+    assert CardDesign(layout="image").layout == "image"
