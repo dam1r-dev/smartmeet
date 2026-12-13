@@ -73,6 +73,7 @@ class MapUpdate(BaseModel):
     zones: Optional[list[Zone]] = Field(default=None, max_length=MAX_ZONES)
     show_matches: Optional[bool] = None
     enabled: Optional[bool] = None
+    watermark: Optional[str] = Field(default=None, max_length=60)  # "" — убрать надпись
 
     @field_validator("zones")
     @classmethod
@@ -113,6 +114,7 @@ class MapOut(BaseModel):
     plan_url: Optional[str] = None
     zones: list[Zone]
     show_matches: bool
+    watermark: Optional[str] = None
     nodes: list[MapNode]
     edges: list[MapEdge]
     counts: dict[str, int]
@@ -211,7 +213,7 @@ def build_map(db: Session, e: Event, admin: bool = False) -> MapOut:
         ).all()
         edges = [MapEdge(a=r[0], b=r[1]) for r in rows]
     total = db.scalar(select(func.count()).select_from(Participant).where(Participant.event_id == e.id)) or 0
-    return MapOut(enabled=enabled, plan_url=_plan_url(db, e), zones=zones,
+    return MapOut(enabled=enabled, plan_url=_plan_url(db, e), zones=zones, watermark=row.watermark if row else None,
                   show_matches=show_matches, nodes=nodes, edges=edges, counts=counts, total=total, updated_at=now())
 
 
@@ -251,6 +253,8 @@ def put_map(body: MapUpdate, e: Event = Depends(admin_event), db: Session = Depe
         row.show_matches = body.show_matches
     if body.enabled is not None:
         row.enabled = body.enabled
+    if body.watermark is not None:
+        row.watermark = " ".join(body.watermark.split()) or None
     row.updated_at = now()
     db.commit()
     return build_map(db, e, admin=True)

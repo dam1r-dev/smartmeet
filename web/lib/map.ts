@@ -120,7 +120,7 @@ export function edgePath(ax: number, ay: number, bx: number, by: number, key: st
 
 /** Стабильная подпись состояния без updated_at: чтобы не перерисовывать карту, если ничего не изменилось. */
 export function mapSignature(d: MapData): string {
-  return JSON.stringify([d.enabled, d.plan_url, d.show_matches, d.zones, d.nodes, d.edges]);
+  return JSON.stringify([d.enabled, d.plan_url, d.show_matches, d.watermark, d.zones, d.nodes, d.edges]);
 }
 
 /** Сжатие плана: до 2000 px по длинной стороне, JPEG; сервер принимает до 2 МБ. */

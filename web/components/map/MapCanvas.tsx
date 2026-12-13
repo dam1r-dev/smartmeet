@@ -99,6 +99,13 @@ export function MapCanvas({ data, selfId, screen = false, showNames = false }: {
             />
           )}
           <div className="sm-vignette" />
+          {data.watermark && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid select-none place-items-center px-[6%] text-center">
+              <span className="font-black uppercase leading-[0.95] tracking-[0.06em] text-white" style={{ fontSize: Math.min(W * 0.11, H * 0.2) * Math.min(1, 14 / Math.max(14, data.watermark.length * 0.75)), opacity: 0.07 }}>
+                {data.watermark}
+              </span>
+            </div>
+          )}
           {!hasPlan && data.zones.length === 0 && (
             <div className="pointer-events-none absolute inset-x-0 bottom-[4%] text-center font-medium uppercase tracking-[0.2em] text-white/30" style={{ fontSize: Math.max(10, size * 0.22) }}>
               Все участники события · зоны появятся, когда организатор их добавит

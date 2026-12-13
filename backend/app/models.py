@@ -106,6 +106,7 @@ class EventMap(Base):
     zones: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     show_matches: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    watermark: Mapped[str | None] = mapped_column(String(60), nullable=True)  # прозрачная надпись в центре карты
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

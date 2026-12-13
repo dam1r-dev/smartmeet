@@ -1016,6 +1016,8 @@ export interface MapData {
   plan_url: string | null;
   zones: MapZone[];
   show_matches: boolean;
+  /** полупрозрачная надпись в центре карты */
+  watermark?: string | null;
   nodes: MapNode[];
   edges: MapEdge[];
   counts: Record<string, number>;
@@ -1064,7 +1066,7 @@ export function avatarSrc(url: string): string {
   return /^(data:|https?:)/.test(url) ? url : `${API_URL}${url}`;
 }
 
-export async function putMap(slug: string, body: { zones?: MapZone[]; show_matches?: boolean; enabled?: boolean }): Promise<MapData> {
+export async function putMap(slug: string, body: { zones?: MapZone[]; show_matches?: boolean; enabled?: boolean; watermark?: string }): Promise<MapData> {
   const adminToken = getAdminToken(slug);
   if (DEMO) { await delay(150); demoCheckAdmin(slug, adminToken); return getMap(slug); }
   return request<MapData>(`/events/${encodeURIComponent(slug)}/map`, { method: "PUT", body, adminToken });

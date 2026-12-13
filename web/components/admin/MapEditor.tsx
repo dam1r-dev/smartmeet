@@ -39,7 +39,7 @@ export function MapEditor({ slug, onAuthError }: { slug: string; onAuthError: ()
   const dirty = !sameZones(zones, saved);
   const flash = (m: string) => { setNote(m); setTimeout(() => setNote(""), 2500); };
 
-  async function save(patch: { zones?: MapZone[]; show_matches?: boolean; enabled?: boolean }) {
+  async function save(patch: { zones?: MapZone[]; show_matches?: boolean; enabled?: boolean; watermark?: string }) {
     setError("");
     setBusy(true);
     try {
@@ -92,6 +92,16 @@ export function MapEditor({ slug, onAuthError }: { slug: string; onAuthError: ()
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <label className="flex items-center gap-2 text-sm text-[#c9d6f2]"><Switch checked={data.enabled} onChange={(v) => save({ enabled: v })} label="Карта включена" /> Карта включена</label>
             <label className="flex items-center gap-2 text-sm text-[#c9d6f2]"><Switch checked={data.show_matches} onChange={(v) => save({ show_matches: v })} label="Показывать мэтчи" /> Показывать мэтчи линиями</label>
+          </div>
+          <div>
+            <label htmlFor="map-wm" className="mb-1.5 block text-sm text-[#c3cde2]">Надпись на фоне карты</label>
+            <input
+              id="map-wm" key={data.watermark ?? ""} defaultValue={data.watermark ?? ""} maxLength={60} placeholder="Например, TECHNOPARK EXPO 2026"
+              onBlur={(e) => { const v = e.target.value.trim(); if (v !== (data.watermark ?? "")) save({ watermark: v }); }}
+              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+              className="w-full max-w-md rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 text-sm outline-none transition focus:border-[#2f8cff]"
+            />
+            <p className="mt-1 text-xs text-[#6d7a99]">Крупная полупрозрачная надпись в центре карты. Сохраняется, когда уходите из поля. Пусто — без надписи.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <a href={`/e/${slug}/map`} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-white/15 px-4 py-2 text-sm text-[#cfe0ff] transition hover:border-[#2f8cff] hover:text-white">Открыть карту ↗</a>

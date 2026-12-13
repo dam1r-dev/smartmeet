@@ -190,3 +190,18 @@ def test_hub_map_block_accepted(client):
     assert [b["type"] for b in r.json()["config"]["hub_blocks"]] == ["hero", "cta", "map"]
     cfg["hub_blocks"].append({"id": "map2", "type": "map"})
     assert client.put("/events/mp", json={"config": cfg}, headers=h).status_code == 422
+
+
+def test_watermark_set_trim_and_clear(client):
+    h = setup(client)
+    assert client.get("/events/mp/map").json()["watermark"] is None
+    r = client.put("/events/mp/map", json={"watermark": "  TECHNOPARK   EXPO 2026 "}, headers=h)
+    assert r.status_code == 200 and r.json()["watermark"] == "TECHNOPARK EXPO 2026"
+    assert client.get("/events/mp/map").json()["watermark"] == "TECHNOPARK EXPO 2026"
+    # другие правки надпись не трогают
+    client.put("/events/mp/map", json={"show_matches": False}, headers=h)
+    assert client.get("/events/mp/map").json()["watermark"] == "TECHNOPARK EXPO 2026"
+    assert client.put("/events/mp/map", json={"watermark": "x" * 61}, headers=h).status_code == 422
+    assert client.put("/events/mp/map", json={"watermark": "hack"}).status_code in (401, 403)
+    client.put("/events/mp/map", json={"watermark": ""}, headers=h)
+    assert client.get("/events/mp/map").json()["watermark"] is None

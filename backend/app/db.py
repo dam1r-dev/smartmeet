@@ -27,6 +27,7 @@ def init_db(eng=None):
     with eng.begin() as conn:
         conn.execute(text("ALTER TABLE events ADD COLUMN IF NOT EXISTS config JSON NOT NULL DEFAULT '{}'"))
         conn.execute(text("ALTER TABLE events ADD COLUMN IF NOT EXISTS admin_token_hash VARCHAR(64)"))
+        conn.execute(text("ALTER TABLE event_map ADD COLUMN IF NOT EXISTS watermark VARCHAR(60)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_events_admin_token_hash ON events (admin_token_hash)"))
         conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS answers JSON NOT NULL DEFAULT '{}'"))
         conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS goal_text VARCHAR(80)"))
