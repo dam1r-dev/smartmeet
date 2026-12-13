@@ -265,7 +265,7 @@ export function ProfileForm({
 
       <div>
         <label className="mb-1 block text-sm text-ink2" htmlFor="name">Имя</label>
-        <input id="name" className="field" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Дамир" />
+        <input id="name" className="field" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Арман" />
         {err("name")}
       </div>
       <div>
