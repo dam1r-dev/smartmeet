@@ -99,6 +99,11 @@ export function MapCanvas({ data, selfId, screen = false, showNames = false }: {
             />
           )}
           <div className="sm-vignette" />
+          {!hasPlan && data.zones.length === 0 && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-[4%] text-center font-medium uppercase tracking-[0.2em] text-white/30" style={{ fontSize: Math.max(10, size * 0.22) }}>
+              Все участники события · зоны появятся, когда организатор их добавит
+            </div>
+          )}
 
           {/* зоны: свечение под кластером */}
           {data.zones.map((z, i) => {

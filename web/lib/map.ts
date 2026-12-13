@@ -61,10 +61,18 @@ export function computeLayout(data: Pick<MapData, "nodes" | "zones">, W: number,
   }
 
   if (free) {
-    away.forEach((n, k) => {
+    // без зон — подсолнух на всё поле: облако растягивается до ~80% ширины/высоты,
+    // чтобы несколько человек не слипались комком в центре пустой карты
+    const n = away.length;
+    const rx = Math.max(0, W / 2 - pad * 1.4);
+    const ry = Math.max(0, H / 2 - pad * 1.4);
+    const tight = step * Math.sqrt(n + 0.35); // радиус плотного облака
+    const sx = Math.max(1, Math.min(4, rx / tight));
+    const sy = Math.max(1, Math.min(4, ry / tight));
+    away.forEach((node, k) => {
       const r = step * Math.sqrt(k + 0.35);
-      const a = k * GOLDEN;
-      placed.push({ node: n, x: clampX(W / 2 + r * Math.cos(a)), y: clampY(H / 2 + r * Math.sin(a) * 0.8), zone: null, color: ringColor(n.id) });
+      const a = k * GOLDEN + 0.6;
+      placed.push({ node, x: clampX(W / 2 + r * sx * Math.cos(a)), y: clampY(H / 2 + r * sy * Math.sin(a)), zone: null, color: ringColor(node.id) });
     });
   } else if (away.length) {
     // орбита по периметру, при нехватке места — внутренние кольца
