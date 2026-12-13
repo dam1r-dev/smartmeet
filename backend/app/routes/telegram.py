@@ -3,6 +3,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -36,6 +37,14 @@ async def webhook(
         update = await request.json()
     except Exception:  # noqa: BLE001
         return {"ok": True}
+    # БД и отправка в Telegram синхронные — уводим их из event loop, чтобы один вебхук не блокировал весь API
+    return await run_in_threadpool(_handle_update, db, update)
+
+
+PRIVATE_ONLY = "Напишите мне в личные сообщения: в группах бот не подключает анкеты и не выдаёт ссылки входа."
+
+
+def _handle_update(db: Session, update) -> dict:
     msg = update.get("message") if isinstance(update, dict) else None
     if not isinstance(msg, dict):
         return {"ok": True}
@@ -48,6 +57,10 @@ async def webhook(
         return {"ok": True}
     cmd = parts[0].split("@")[0]
     chat_id = chat["id"]
+    if cmd in ("/login", "/start") and chat.get("type") != "private":
+        # ссылка входа даёт полный доступ к анкете — её нельзя отправлять в группу
+        tg.send_message(chat_id, PRIVATE_ONLY)
+        return {"ok": True}
     if cmd == "/login":
         _send_login_links(db, chat_id, None)
         return {"ok": True}
@@ -63,6 +76,11 @@ async def webhook(
     p = db.scalar(select(Participant).where(Participant.tg_link_code == code[:24]))
     if p is None:
         tg.send_message(chat_id, "Ссылка устарела. Откройте SmartMeet и нажмите «Подключить Telegram» ещё раз.")
+        return {"ok": True}
+    if p.tg_chat_id is not None and p.tg_chat_id != chat_id:
+        # привязка к Telegram теперь даёт вход в анкету — чужой чат не может перехватить уже подключённую анкету
+        tg.send_message(chat_id, "Эта анкета уже подключена к другому Telegram. Отключите его в ленте "
+                                 "(«Отключить» у блока Telegram) и подключите заново.")
         return {"ok": True}
     p.tg_chat_id = chat_id
     p.tg_link_code = secrets.token_urlsafe(12)  # одноразовая ссылка: старая больше не привяжет чужой чат

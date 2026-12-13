@@ -114,7 +114,7 @@ def join(slug: str, body: ParticipantCreate, db: Session = Depends(get_session))
 
 
 @router.post("/events/{slug}/login/telegram", response_model=TelegramLoginOut,
-             dependencies=[Depends(rate_limit("tg_login", 10, 600))])
+             dependencies=[Depends(rate_limit("tg_login", 60, 600))])
 def login_telegram(slug: str, body: TelegramLoginIn, db: Session = Depends(get_session)):
     """Обмен одноразового кода из бота на новый токен участника (старый токен перестаёт работать)."""
     e = _get_event(db, slug)
@@ -129,6 +129,7 @@ def login_telegram(slug: str, body: TelegramLoginIn, db: Session = Depends(get_s
     p.token_hash = hash_token(token)
     p.login_code_hash = None
     p.login_code_expires = None
+    p.tg_link_code = secrets.token_urlsafe(12)  # ссылка привязки, показанная на старом устройстве, больше не действует
     db.commit()
     return TelegramLoginOut(token=token, participant_id=p.id, slug=e.slug, name=p.name)
 

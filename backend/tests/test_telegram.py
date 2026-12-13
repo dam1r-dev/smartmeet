@@ -19,8 +19,9 @@ def bot(monkeypatch):
     return sent
 
 
-def start(client, text, chat_id=555, headers=HOOK):
-    return client.post("/telegram/webhook", json={"message": {"text": text, "chat": {"id": chat_id}}}, headers=headers)
+def start(client, text, chat_id=555, headers=HOOK, chat_type="private"):
+    return client.post("/telegram/webhook", json={"message": {"text": text, "chat": {"id": chat_id, "type": chat_type}}},
+                       headers=headers)
 
 
 def link_code(client, h):
@@ -258,3 +259,54 @@ def test_login_link_hidden_without_bot(client, monkeypatch):
     monkeypatch.setattr(settings, "telegram_bot_username", "")
     setup(client)
     assert client.get("/events/tg").json()["telegram_bot"] is None
+
+
+# ---------- аудит 13.12: привязка = вход, поэтому её нельзя перехватить ----------
+
+def test_bound_profile_cannot_be_rebound_by_other_chat(client, bot):
+    _, ha, _, _ = setup(client)
+    start(client, f"/start {link_code(client, ha)}", chat_id=111)
+    fresh = link_code(client, ha)  # действующая ссылка после привязки (например, со скриншота)
+    start(client, f"/start {fresh}", chat_id=999)
+    assert "уже подключена" in bot[-1][1]
+    bot.clear()
+    start(client, "/login", chat_id=999)  # чужой чат не получает вход
+    assert "не привязан" in bot[-1][1]
+    start(client, f"/start {fresh}", chat_id=111)  # тот же чат может переподключиться
+    assert "Готово" in bot[-1][1]
+
+
+def test_group_chat_gets_no_login_or_bind(client, bot):
+    _, ha, _, _ = setup(client)
+    start(client, f"/start {link_code(client, ha)}", chat_id=111)
+    bot.clear()
+    for text in ("/login", "/start login_tg", f"/start {link_code(client, ha)}"):
+        start(client, text, chat_id=111, chat_type="group")
+        assert "личные сообщения" in bot[-1][1] and bot[-1][3] is None
+    assert all("/login#code=" not in (b[3] or "") + b[1] for b in bot)
+
+
+def test_disconnect_kills_pending_login_code(client, bot):
+    _, ha, _, _ = setup(client)
+    start(client, f"/start {link_code(client, ha)}", chat_id=111)
+    start(client, "/login", chat_id=111)
+    slug, code = login_url(bot)
+    assert client.post("/me/telegram/disconnect", headers=ha).status_code == 204
+    assert exchange(client, slug, code).status_code == 400
+    assert client.get("/me", headers=ha).status_code == 200
+
+
+def test_login_exchange_rotates_link_code(client, bot):
+    _, ha, _, _ = setup(client)
+    start(client, f"/start {link_code(client, ha)}", chat_id=111)
+    old_link = link_code(client, ha)
+    start(client, "/login", chat_id=111)
+    slug, code = login_url(bot)
+    new = {"X-Participant-Token": exchange(client, slug, code).json()["token"]}
+    assert link_code(client, new) != old_link
+
+
+def test_login_rate_limit_allows_crowd_behind_one_ip(client, bot):
+    setup(client)
+    codes = [exchange(client, "tg", f"wrong{i:02d}").status_code for i in range(30)]
+    assert set(codes) == {400}  # 30 человек за одним Wi-Fi не упираются в 429

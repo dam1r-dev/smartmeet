@@ -106,5 +106,7 @@ def telegram_disconnect(p: Participant = Depends(current_participant), db: Sessi
     """Отвязать Telegram: chat_id очищается, старая ссылка привязки перестаёт работать."""
     p.tg_chat_id = None
     p.tg_link_code = secrets.token_urlsafe(12)
+    p.login_code_hash = None  # ссылки входа, выданные до отключения, тоже перестают работать
+    p.login_code_expires = None
     db.commit()
     return Response(status_code=204)
