@@ -153,6 +153,7 @@ export interface EventInfo {
   name: string;
   participants_count: number;
   config: EventConfig;
+  telegram_bot?: string | null; // username бота для входа через Telegram (null — бот не настроен)
 }
 
 export interface AdminStats {
@@ -250,6 +251,14 @@ export interface MeResponse {
   card_code: string;
   telegram_link?: string | null;
   telegram_connected?: boolean;
+  telegram_login_link?: string | null;
+}
+
+export interface TelegramLoginResponse {
+  token: string;
+  participant_id: string;
+  slug: string;
+  name: string;
 }
 
 export type MaterialKind = "photo" | "video" | "slides" | "link";
@@ -1087,6 +1096,22 @@ export async function checkin(token: string, zoneId: string | null, slug?: strin
 export async function setMapVisibility(token: string, visible: boolean, slug?: string): Promise<MapState> {
   if (DEMO) { const st = { ...demoMapState(slug ?? ""), visible }; demoMapSave(slug ?? "", st); return st; }
   return request<MapState>("/me/map-visibility", { method: "POST", body: { visible }, token });
+}
+
+/** Deep-link на бота для входа: https://t.me/{bot}?start=login_{slug}. null, если бот не настроен или slug не подходит для параметра start. */
+export function telegramLoginUrl(bot: string | null | undefined, slug: string): string | null {
+  const param = `login_${slug}`;
+  if (!bot || param.length > 64 || !/^[A-Za-z0-9_-]+$/.test(param)) return null;
+  return `https://t.me/${bot}?start=${param}`;
+}
+
+/** Обмен одноразового кода из бота на новый токен участника. */
+export async function loginWithTelegram(slug: string, code: string): Promise<TelegramLoginResponse> {
+  if (DEMO) {
+    await delay();
+    return { token: "demo-token", participant_id: "me", slug, name: demoMe()?.participant.name ?? "Гость" };
+  }
+  return request<TelegramLoginResponse>(`/events/${encodeURIComponent(slug)}/login/telegram`, { method: "POST", body: { code } });
 }
 
 export async function disconnectTelegram(token: string): Promise<void> {

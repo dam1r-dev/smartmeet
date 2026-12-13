@@ -884,6 +884,10 @@ export function AboutSection({ slug, cfg, patch }: { slug: string; cfg: EventCon
               <div className="flex items-center gap-2">
                 <input aria-label={`Пункт ${i + 1}: время`} className={`${inputCls} !w-28 shrink-0`} maxLength={20} placeholder="10:00" value={it.time} onChange={(e) => setItem(i, { time: e.target.value })} />
                 <input aria-label={`Пункт ${i + 1}: название`} className={inputCls} maxLength={140} placeholder="Название" value={it.title} onChange={(e) => setItem(i, { title: e.target.value })} />
+                <div className="flex shrink-0 flex-col">
+                  <button type="button" aria-label={`Поднять пункт ${i + 1} выше`} title="Выше" disabled={i === 0} onClick={() => { const next = [...program]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; patch({ program: next }); }} className="grid h-[18px] w-8 place-items-center rounded-md text-xs text-[#9db2dd] transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-25">▲</button>
+                  <button type="button" aria-label={`Опустить пункт ${i + 1} ниже`} title="Ниже" disabled={i === program.length - 1} onClick={() => { const next = [...program]; [next[i], next[i + 1]] = [next[i + 1], next[i]]; patch({ program: next }); }} className="grid h-[18px] w-8 place-items-center rounded-md text-xs text-[#9db2dd] transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-25">▼</button>
+                </div>
                 <button type="button" aria-label={`Удалить пункт ${i + 1}`} onClick={() => patch({ program: program.filter((_, j) => j !== i) })} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#ff8a96] transition hover:bg-[#ff4d4f]/10">✕</button>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">

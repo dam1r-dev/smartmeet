@@ -24,6 +24,7 @@ export function TelegramConnect({ me, variant = "plain", slug }: { me: MeRespons
         <span className={`text-xs ${variant === "onTheme" ? "text-white/70" : "text-ink3"}`}>
           Telegram подключён ✓
           {slug && <button type="button" onClick={disconnect} className="ml-2 underline hover:no-underline">Отключить</button>}
+          <span className="mt-0.5 block opacity-80">Сменили телефон? Напишите боту /login</span>
         </span>
       </div>
     );
@@ -44,6 +45,9 @@ export function TelegramConnect({ me, variant = "plain", slug }: { me: MeRespons
       <a href={me.telegram_link} target="_blank" rel="noopener noreferrer" className={cls}>
         🔔 Получать мэтчи в Telegram
       </a>
+      <span className={`ml-3 self-center text-xs ${variant === "onTheme" ? "text-white/70" : "text-ink3"}`}>
+        Подключите — и сможете войти в анкету с любого устройства
+      </span>
     </div>
   );
 }

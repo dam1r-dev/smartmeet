@@ -21,7 +21,8 @@ router = APIRouter()
 def me(p: Participant = Depends(current_participant), db: Session = Depends(get_session)):
     ev = db.get(Event, p.event_id)
     return MeOut(participant=public(p), contacts=contacts_of(p), event=event_out(db, ev), card_code=p.card_code,
-                 telegram_link=tg.deep_link(p), telegram_connected=p.tg_chat_id is not None)
+                 telegram_link=tg.deep_link(p), telegram_connected=p.tg_chat_id is not None,
+                 telegram_login_link=tg.login_link(ev.slug))
 
 
 @router.put("/me", response_model=MeOut, dependencies=[Depends(rate_limit("profile", 30, 60, by="token"))])
@@ -39,7 +40,8 @@ def update_me(body: ParticipantCreate, p: Participant = Depends(current_particip
         setattr(p, k, v)
     db.commit()
     return MeOut(participant=public(p), contacts=contacts_of(p), event=event_out(db, ev), card_code=p.card_code,
-                 telegram_link=tg.deep_link(p), telegram_connected=p.tg_chat_id is not None)
+                 telegram_link=tg.deep_link(p), telegram_connected=p.tg_chat_id is not None,
+                 telegram_login_link=tg.login_link(ev.slug))
 
 
 @router.get("/recommendations", response_model=list[Recommendation],

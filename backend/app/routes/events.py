@@ -1,6 +1,7 @@
 import re
 import secrets
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import delete, func, or_, select
@@ -14,7 +15,7 @@ from ..cardcode import random_code
 from .. import images
 from ..models import Checkin, Event, EventPhoto, Like, Material, Participant, ParticipantAvatar
 from ..schemas import (AdminOut, AdminParticipant, AdminStats, CardLink, EventConfig, EventCreate, EventCreated,
-                       EventOut, EventUpdate, HubOut, HubParticipant, JoinOut, MaterialIn, MaterialOut, ParticipantCreate, PhotoIn, PhotoOut,
+                       EventOut, EventUpdate, HubOut, HubParticipant, JoinOut, TelegramLoginIn, TelegramLoginOut, MaterialIn, MaterialOut, ParticipantCreate, PhotoIn, PhotoOut,
                        PhotoPatch, PreviewIn, PreviewOut, normalize_config)
 from ..service import (avatar_url, compute_vectors, contacts_of, event_config, event_out, profile_extras, public,
                        recommendations_for, select_fields_of)
@@ -110,6 +111,26 @@ def join(slug: str, body: ParticipantCreate, db: Session = Depends(get_session))
     db.add(p)
     db.commit()
     return JoinOut(participant=public(p), contacts=contacts_of(p), token=token, card_code=p.card_code)
+
+
+@router.post("/events/{slug}/login/telegram", response_model=TelegramLoginOut,
+             dependencies=[Depends(rate_limit("tg_login", 10, 600))])
+def login_telegram(slug: str, body: TelegramLoginIn, db: Session = Depends(get_session)):
+    """Обмен одноразового кода из бота на новый токен участника (старый токен перестаёт работать)."""
+    e = _get_event(db, slug)
+    p = db.scalar(select(Participant).where(
+        Participant.event_id == e.id,
+        Participant.login_code_hash == hash_token(body.code),
+        Participant.login_code_expires > datetime.now(timezone.utc),
+    ))
+    if p is None:
+        raise HTTPException(400, "Ссылка недействительна или устарела. Отправьте боту /login ещё раз.")
+    token = new_token()
+    p.token_hash = hash_token(token)
+    p.login_code_hash = None
+    p.login_code_expires = None
+    db.commit()
+    return TelegramLoginOut(token=token, participant_id=p.id, slug=e.slug, name=p.name)
 
 
 MAX_MATERIALS = 50

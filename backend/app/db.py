@@ -34,6 +34,9 @@ def init_db(eng=None):
         conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS card_code VARCHAR(12)"))
         conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS tg_chat_id BIGINT"))
         conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS tg_link_code VARCHAR(24)"))
+        conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS login_code_hash VARCHAR(64)"))
+        conn.execute(text("ALTER TABLE participants ADD COLUMN IF NOT EXISTS login_code_expires TIMESTAMPTZ"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_participants_login_code_hash ON participants (login_code_hash)"))
         for ddl in ("level VARCHAR(12)", "skills JSON", "languages JSON", "work_format VARCHAR(10)", "bio VARCHAR(280)",
                     "avatar_version INTEGER"):
             conn.execute(text(f"ALTER TABLE participants ADD COLUMN IF NOT EXISTS {ddl}"))

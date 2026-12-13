@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { addToCollection } from "@/lib/collection";
-import { ApiError, clearToken, getEvent, getMyProfile, getToken, joinEvent, putAvatar, setToken, type EventInfo, type JoinRequest } from "@/lib/api";
+import { ApiError, clearToken, getEvent, getMyProfile, getToken, joinEvent, putAvatar, setToken, telegramLoginUrl, type EventInfo, type JoinRequest } from "@/lib/api";
 import { ErrorBox, Logo, Spinner } from "@/components/ui";
 import { ProfileForm } from "@/components/ProfileForm";
 import { ThemeScope } from "@/components/ThemeScope";
@@ -89,6 +89,8 @@ export default function EventPage() {
     );
 
 
+  const loginUrl = telegramLoginUrl(event.telegram_bot, slug);
+
   return (
     <ThemeScope config={event.config} className="space-y-5 pb-8">
       <header className="pt-2 text-center">
@@ -103,6 +105,13 @@ export default function EventPage() {
         {event.config.tagline && <p className="mt-2 text-sm text-ink2">{event.config.tagline}</p>}
         <p className="mt-2 text-sm text-ink3">Участников: {event.participants_count}</p>
         <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm"><Link href={`/e/${slug}/hub`} className="text-cyan hover:underline">О событии и программа</Link><Link href={`/e/${slug}/browse`} className="text-cyan hover:underline">👀 Посмотреть участников без регистрации</Link></div>
+        {!registered && loginUrl && (
+          <p className="mt-2 text-xs text-ink3">
+            Уже регистрировались на другом устройстве?{" "}
+            <a href={loginUrl} target="_blank" rel="noopener noreferrer" className="text-cyan hover:underline">Войти через Telegram</a>
+            <br />Работает, если вы подключали уведомления в Telegram
+          </p>
+        )}
       </header>
 
       {registered ? (

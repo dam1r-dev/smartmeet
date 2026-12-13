@@ -1,6 +1,7 @@
 """Уведомления о мэтчах в Telegram (вебхук-режим, без сторонних SDK)."""
 import html
 import logging
+import re
 
 import httpx
 
@@ -19,6 +20,20 @@ def deep_link(p) -> str | None:
     if not enabled() or not getattr(p, "tg_link_code", None):
         return None
     return f"https://t.me/{settings.telegram_bot_username}?start={p.tg_link_code}"
+
+
+LOGIN_START_MAX = 64  # лимит Telegram на параметр deep-link /start
+_START_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def login_link(slug: str) -> str | None:
+    """Deep-link «войти через Telegram»; None, если бот не настроен или slug не влезает в параметр start."""
+    if not enabled():
+        return None
+    param = f"login_{slug}"
+    if len(param) > LOGIN_START_MAX or not _START_RE.match(param):
+        return None
+    return f"https://t.me/{settings.telegram_bot_username}?start={param}"
 
 
 def send_message(chat_id: int, text: str, button_text: str | None = None, button_url: str | None = None) -> None:

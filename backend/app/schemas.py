@@ -536,6 +536,7 @@ class EventOut(BaseModel):
     name: str
     participants_count: int
     config: EventConfig = Field(default_factory=EventConfig)
+    telegram_bot: Optional[str] = None  # username бота для входа через Telegram (None — бот не настроен)
 
 
 class EventCreated(EventOut):
@@ -711,6 +712,17 @@ class JoinOut(BaseModel):
     card_code: str
 
 
+class TelegramLoginIn(BaseModel):
+    code: str = Field(min_length=1, max_length=64)
+
+
+class TelegramLoginOut(BaseModel):
+    token: str
+    participant_id: uuid.UUID
+    slug: str
+    name: str
+
+
 class MeOut(BaseModel):
     participant: PublicProfile
     contacts: Contacts
@@ -718,6 +730,7 @@ class MeOut(BaseModel):
     card_code: str
     telegram_link: Optional[str] = None
     telegram_connected: bool = False
+    telegram_login_link: Optional[str] = None
 
 
 class Breakdown(BaseModel):

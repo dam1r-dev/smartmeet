@@ -5,6 +5,8 @@ import numpy as np
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import telegram as tg
+from .config import settings
 from .matching.embedder import get_embedder
 from .matching.explain import get_explainer
 from .matching.scoring import ProfileInfo, rank_candidates
@@ -42,7 +44,8 @@ def contacts_of(p: Participant) -> Contacts:
 
 def event_out(db: Session, e: Event) -> EventOut:
     n = db.scalar(select(func.count()).select_from(Participant).where(Participant.event_id == e.id)) or 0
-    return EventOut(id=e.id, slug=e.slug, name=e.name, participants_count=n, config=event_config(e))
+    return EventOut(id=e.id, slug=e.slug, name=e.name, participants_count=n, config=event_config(e),
+                    telegram_bot=settings.telegram_bot_username if tg.login_link(e.slug) else None)
 
 
 def event_config(e: Event) -> EventConfig:

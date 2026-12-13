@@ -56,6 +56,9 @@ class Participant(Base):
     # Telegram: chat_id после /start <код>; tg_link_code — одноразовая ссылка привязки (не токен входа)
     tg_chat_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     tg_link_code: Mapped[str | None] = mapped_column(String(24), unique=True, index=True, default=lambda: secrets.token_urlsafe(12))
+    # вход через Telegram: sha256 одноразового кода и срок его действия
+    login_code_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    login_code_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     offer_vec = mapped_column(Vector(DIM))
     seek_vec = mapped_column(Vector(DIM))

@@ -133,3 +133,128 @@ def test_telegram_disconnect(client, bot):
     assert me["telegram_connected"] is False and link_code(client, ha) not in (old, bound)
     start(client, f"/start {bound}", chat_id=222)  # прежняя ссылка мертва
     assert client.get("/me", headers=ha).json()["telegram_connected"] is False
+
+
+# ---------- вход через Telegram ----------
+
+def login_url(sent):
+    """Ссылка входа из последнего сообщения бота: (slug, code)."""
+    chat_id, text, btn, url = sent[-1]
+    assert "/login#code=" in (url or text)
+    u = url or text
+    return u.split("/e/")[1].split("/login")[0], u.split("#code=")[1].split()[0]
+
+
+def exchange(client, slug, code):
+    return client.post(f"/events/{slug}/login/telegram", json={"code": code})
+
+
+def test_start_login_sends_link(client, bot):
+    _, ha, _, _ = setup(client)
+    start(client, f"/start {link_code(client, ha)}", chat_id=111)
+    bot.clear()
+    start(client, "/start login_tg", chat_id=111)
+    assert len(bot) == 1 and "Вход в анкету «Alice»" in bot[0][1] and bot[0][2] == "Войти"
+    slug, code = login_url(bot)
+    assert slug == "tg" and len(code) >= 32
+
+
+def test_login_command_and_plain_start_login(client, bot):
+    _, ha, _, _ = setup(client)
+    start(client, f"/start {link_code(client, ha)}", chat_id=111)
+    for text in ("/login", "/login@smartmeet_bot", "/start login"):
+        bot.clear()
+        start(client, text, chat_id=111)
+        assert len(bot) == 1 and "/e/tg/login#code=" in bot[0][3]
+
+
+def test_login_unbound_chat(client, bot):
+    setup(client)
+    start(client, "/start login_tg", chat_id=999)
+    assert "не привязан" in bot[-1][1] and "/e/tg" in bot[-1][1] and len(bot) == 1
+    start(client, "/login", chat_id=999)
+    assert "не привязан" in bot[-1][1] and "/e/" not in bot[-1][1]
+
+
+def test_login_slug_filters_event(client, bot):
+    _, ha, _, _ = setup(client)
+    start(client, f"/start {link_code(client, ha)}", chat_id=111)
+    bot.clear()
+    start(client, "/start login_other", chat_id=111)
+    assert "не привязан" in bot[-1][1]
+
+
+def test_login_exchange_success(client, bot):
+    _, ha, _, _ = setup(client)
+    start(client, f"/start {link_code(client, ha)}", chat_id=111)
+    bot.clear()
+    start(client, "/login", chat_id=111)
+    slug, code = login_url(bot)
+    r = exchange(client, slug, code)
+    assert r.status_code == 200
+    j = r.json()
+    assert j["slug"] == "tg" and j["name"] == "Alice"
+    new = {"X-Participant-Token": j["token"]}
+    me = client.get("/me", headers=new).json()
+    assert me["participant"]["id"] == j["participant_id"]
+    assert client.get("/me", headers=ha).status_code == 401  # старое устройство вышло
+    assert exchange(client, slug, code).status_code == 400  # одноразовый
+
+
+def test_login_exchange_expired_and_foreign(client, bot, test_engine):
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy import select
+
+    from sqlalchemy.orm import sessionmaker
+
+    from app.models import Participant
+
+    _, ha, _, _ = setup(client)
+    client.post("/events", json={"name": "Другое", "slug": "tg2"})
+    start(client, f"/start {link_code(client, ha)}", chat_id=111)
+    start(client, "/login", chat_id=111)
+    _, code = login_url(bot)
+    assert exchange(client, "tg2", code).status_code == 400  # код из другого события
+    assert exchange(client, "nope", code).status_code == 404
+    assert exchange(client, "tg", "wrong").status_code == 400
+    with sessionmaker(bind=test_engine)() as s:
+        p = s.scalar(select(Participant).where(Participant.name == "Alice"))
+        p.login_code_expires = datetime.now(timezone.utc) - timedelta(seconds=1)
+        s.commit()
+    r = exchange(client, "tg", code)
+    assert r.status_code == 400 and "устарела" in r.json()["detail"]
+    assert client.get("/me", headers=ha).status_code == 200  # токен не тронут
+
+
+def test_login_code_validation(client, bot):
+    setup(client)
+    assert client.post("/events/tg/login/telegram", json={"code": "x" * 65}).status_code == 422
+    assert client.post("/events/tg/login/telegram", json={}).status_code == 422
+
+
+def test_login_deep_link_param(client, bot):
+    from app import telegram
+
+    assert telegram.login_link("demo") == "https://t.me/smartmeet_bot?start=login_demo"
+    assert telegram.login_link("a" * 58) is not None
+    assert telegram.login_link("a" * 59) is None  # login_ + slug > 64
+    assert telegram.login_link("bad.slug") is None
+    setup(client)
+    ev = client.get("/events/tg").json()
+    assert ev["telegram_bot"] == "smartmeet_bot"
+    _, ha, _, _ = setup_second(client)
+    assert client.get("/me", headers=ha).json()["telegram_login_link"].endswith("?start=login_tg")
+
+
+def setup_second(client):
+    a_id, ha = join(client, "tg", name="Carol", offer="Дизайн", seek="Разработчика")
+    return a_id, ha, None, None
+
+
+def test_login_link_hidden_without_bot(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "telegram_bot_username", "")
+    setup(client)
+    assert client.get("/events/tg").json()["telegram_bot"] is None
